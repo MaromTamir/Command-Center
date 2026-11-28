@@ -1,0 +1,84 @@
+version: '3.8'
+
+services:
+
+  # ── Command Center (app + API in one container) ──────
+  cc-app:
+    build: .
+    container_name: cc-app
+    restart: unless-stopped
+    environment:
+      # Web login password — what you type on the login screen
+      - CC_PASSWORD=TheJ@wMaster18
+    volumes:
+      # Your app files (index.html, manifest.json, sw.js, icons) go in ./app/
+      - ./app:/public
+      # Your data is stored here — persists across container restarts
+      - ./cc-data:/data
+    ports:
+      # Access locally at http://YOUR_NAS_IP:3001
+      - "3001:3000"
+    healthcheck:
+      test: ["CMD", "wget", "-qO-", "http://localhost:3000/health"]
+      interval: 30s
+      timeout: 5s
+      retries: 3
+
+  # ── Cloudflare Tunnel (exposes the app to the internet) ──
+  cloudflared:
+    image: cloudflare/cloudflared:latest
+    container_name: cc-tunnel
+    restart: unless-stopped
+    # Replace YOUR_TUNNEL_TOKEN with the token from Cloudflare dashboard
+    command: tunnel --no-autoupdate run --token eyJhIjoiYmMyZDIyZGVhOTQ0MzFlZDc3MmU3MTRjODQ5MTVmMDgiLCJ0IjoiZDVkMWMyOTEtZjI2Ny00YTViLWJmZTYtMmE3NDIxNWQ0NzRjIiwicyI6IllqVmpOVGsxWkdFdE9UTTVPQzAwWXpRNUxUaGpOV010TWpBelpEQTJaVE5rWmpFNSJ9
+
+    depends_on:
+      - cc-app
+
+# ─────────────────────────────────────────────────────────
+# FOLDER STRUCTURE ON YOUR NAS
+# ─────────────────────────────────────────────────────────
+#
+#  nas-sync/
+#  ├── docker-compose.yml     ← this file
+#  ├── Dockerfile
+#  ├── server.js
+#  ├── package.json
+#  ├── app/                   ← PUT YOUR APP FILES HERE
+#  │   ├── index.html         ← rename from command-center-v4.html
+#  │   ├── manifest.json
+#  │   ├── sw.js
+#  │   ├── icon-192.png
+#  │   └── icon-512.png
+#  └── cc-data/               ← auto-created, stores cc_data.json
+#
+# ─────────────────────────────────────────────────────────
+# SETUP STEPS
+# ─────────────────────────────────────────────────────────
+#
+# 1. EDIT index.html (command-center-v4.html):
+#    Set:  const NAS_URL   = '';           ← empty = same-origin (no full URL needed)
+#          const CC_SECRET = 'your_secret'; ← same as CC_SECRET above
+#    Save as index.html in the app/ folder
+#
+# 2. COPY ALL APP FILES into the app/ folder:
+#    index.html, manifest.json, sw.js, icon-192.png, icon-512.png
+#
+# 3. SET CC_SECRET above to a strong random string (20+ chars)
+#
+# 4. SET UP CLOUDFLARE TUNNEL:
+#    a) Go to dash.cloudflare.com → Zero Trust → Networks → Tunnels
+#    b) Create tunnel → name it "command-center" → choose Docker
+#    c) Copy the token → paste as YOUR_TUNNEL_TOKEN above
+#    d) Add Public Hostname:
+#         Domain:  yourdomain.com  (or yourusername.workers.dev free subdomain)
+#         Service: http://cc-app:3000
+#    e) You now have a live HTTPS URL
+#
+# 5. DEPLOY:
+#    Open Docker Manager in UGOS → Compose → Create → point to this file → Start
+#
+# 6. TEST:
+#    Visit http://YOUR_NAS_IP:3001 on your local network — app should load
+#    Visit https://yourdomain.com from anywhere — app should load
+#    All data saves to cc-data/cc_data.json on the NAS
