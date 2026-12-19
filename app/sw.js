@@ -6,7 +6,7 @@
      • Chart.js CDN → Cache-first (long-lived library)
    ═══════════════════════════════════════════════════════ */
 
-const CACHE = 'cc-v12';
+const CACHE = 'cc-v13';
 const SHELL = [
   '/',
   '/manifest.json',
