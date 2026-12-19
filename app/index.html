@@ -382,6 +382,39 @@ canvas{max-width:100%}
   /* iOS Safari: prevent auto-zoom on input focus (requires font-size ≥ 16px) */
   input,select,textarea{font-size:16px!important}
 }
+/* LEDGER VIEW */
+.pfv{display:inline-flex;background:var(--bg);border:0.5px solid var(--bm);border-radius:var(--r);padding:3px;gap:2px;margin-bottom:8px}
+.pfv button{border:none;background:none;font-family:inherit;font-size:11px;font-weight:500;color:var(--t3);padding:5px 14px;border-radius:calc(var(--r) - 2px);cursor:pointer}
+.pfv button.on{background:var(--teal-l);color:var(--teal-d)}
+.lg-sum{display:grid;grid-template-columns:repeat(5,1fr);gap:8px;margin-bottom:8px}
+.lg-stat{background:var(--bg);border:0.5px solid var(--bm);border-radius:var(--rl);padding:10px 12px;min-width:0}
+.lg-stat .l{font-size:9px;text-transform:uppercase;letter-spacing:.07em;color:var(--t3)}
+.lg-stat .v{font-size:15px;font-weight:500;font-variant-numeric:tabular-nums;margin-top:2px}
+.lg-stat input{width:100%;border:none;border-bottom:0.5px dashed var(--bm);background:none;font:inherit;font-size:15px;font-weight:500;color:var(--t);padding:0;outline:none}
+.lg-bar{display:flex;gap:6px;flex-wrap:wrap;align-items:center;padding:10px 14px;border-bottom:0.5px solid var(--b)}
+.lg-bar input,.lg-bar select,.lg-entry input,.lg-entry select{font:inherit;font-size:12px;padding:6px 8px;border:0.5px solid var(--bm);border-radius:6px;background:var(--bg);color:var(--t);min-width:0}
+.lg-bar input[type=search]{flex:1;min-width:140px}
+.lg-entry{display:grid;grid-template-columns:118px 64px 1.3fr 1fr 1.3fr 92px 92px auto;gap:6px;padding:10px 14px;background:var(--teal-l);border-bottom:0.5px solid var(--b);align-items:center}
+.lg-entry .lg-btns{display:flex;gap:6px}
+.lg-entry-title{grid-column:1/-1;font-size:9px;font-weight:600;letter-spacing:.07em;text-transform:uppercase;color:var(--teal-d)}
+.lg-err{grid-column:1/-1;font-size:11px;color:var(--coral);display:none}
+.lg-wrap{overflow-x:auto;max-height:520px;overflow-y:auto}
+.lg-table{width:100%;border-collapse:collapse;min-width:760px;font-size:12px;font-variant-numeric:tabular-nums}
+.lg-table th{position:sticky;top:0;background:var(--bg2);font-size:9px;font-weight:600;letter-spacing:.07em;text-transform:uppercase;color:var(--t3);text-align:left;padding:7px 8px;border-bottom:0.5px solid var(--bm);white-space:nowrap}
+.lg-table td{padding:7px 8px;border-bottom:0.5px solid var(--b);vertical-align:middle}
+.lg-table tbody tr:nth-child(even){background:var(--bg2)}
+.lg-table tbody tr:hover{background:var(--teal-l)}
+.lg-table .num{text-align:right;white-space:nowrap}
+.lg-table td.pay{color:var(--coral)}.lg-table td.dep{color:var(--teal-d)}
+.lg-table td.neg{color:var(--coral)}
+.lg-table .memo{color:var(--t3);max-width:180px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.lg-chip{font-size:9px;padding:2px 7px;border-radius:100px;background:var(--bg3);color:var(--t2);white-space:nowrap}
+.lg-empty{text-align:center;color:var(--t3);font-size:11px;padding:22px 0}
+@media(max-width:700px){
+  .lg-sum{grid-template-columns:1fr 1fr}
+  .lg-entry{grid-template-columns:1fr 1fr}
+  .lg-entry .lg-btns{grid-column:1/-1}
+}
 </style>
 </head>
 <body>
@@ -391,17 +424,22 @@ canvas{max-width:100%}
   <div class="login-card">
     <div class="login-logo">CC</div>
     <div class="login-title">Command Center</div>
-    <div class="login-sub">Tebby's private workspace</div>
+    <div class="login-sub">Private workspace</div>
+    <label class="login-label" for="login-user">Username</label>
+    <div class="login-field" style="margin-bottom:12px">
+      <input class="login-input" type="text" id="login-user" placeholder="Enter your username" autocomplete="username"
+        onkeydown="if(event.key==='Enter')document.getElementById('login-pw').focus()">
+    </div>
     <label class="login-label" for="login-pw">Password</label>
     <div class="login-field">
-      <input class="login-input" type="password" id="login-pw" placeholder="Enter your password"
+      <input class="login-input" type="password" id="login-pw" placeholder="Enter your password" autocomplete="current-password"
         onkeydown="if(event.key==='Enter')doLogin()">
       <button class="login-eye" id="login-eye" onclick="toggleLoginPw()" aria-label="Show password" tabindex="-1">
         <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" id="eye-svg"><path d="M1 12s4-8 11-8 11 8 11 8-4 8-11 8-11-8-11-8z"/><circle cx="12" cy="12" r="3"/></svg>
       </button>
     </div>
-    <div class="login-err" id="login-err">Incorrect password — try again</div>
-    <button class="login-btn" id="login-btn" onclick="doLogin()">Unlock</button>
+    <div class="login-err" id="login-err">Incorrect username or password</div>
+    <button class="login-btn" id="login-btn" onclick="doLogin()">Sign in</button>
     <div class="login-footer">
       <div class="login-footer-dot"></div>
       <span class="login-footer-txt">Secured · cmndcntr.xyz</span>
@@ -413,7 +451,7 @@ canvas{max-width:100%}
 <header class="hdr">
   <div class="hdr-brand">
     <div class="avatar-wrap">
-      <div class="avatar" id="avatar-btn" onclick="toggleAvatarMenu(event)" title="Menu">T</div>
+      <div class="avatar" id="avatar-btn" onclick="toggleAvatarMenu(event)" title="Menu">?</div>
       <div class="avatar-menu" id="avatar-menu">
         <button class="amu" id="export-btn" style="display:none" onclick="exportData();closeAvatarMenu()">↓ Export data</button>
         <button class="amu" onclick="importData();closeAvatarMenu()">↑ Import data</button>
@@ -445,7 +483,8 @@ canvas{max-width:100%}
 
 <!-- ══ DASHBOARD ══ -->
 <div class="pane on" id="pane-dash">
-  <div class="sbar">
+  <!-- status bar hidden per user request -->
+  <div class="sbar" style="display:none">
     <div class="spill"><div class="sdot" style="background:var(--teal)"></div><span id="s-habits">—</span></div>
     <div class="spill"><div class="sdot" style="background:var(--blue)"></div><span id="s-proj">—</span></div>
     <div class="spill"><div class="sdot" style="background:var(--amber)"></div><span id="s-mrr">—</span></div>
@@ -474,12 +513,45 @@ canvas{max-width:100%}
     </div>
   </div>
 
+  <!-- Growth / Debt Projection Panel (full-width above 2-col grid) -->
+  <div class="panel" style="margin-bottom:8px">
+    <div class="ph">
+      <select id="proj-view-sel" onchange="switchProjectionView(this.value)"
+        style="font-size:10px;font-weight:600;text-transform:uppercase;letter-spacing:.07em;color:var(--t3);border:none;background:none;cursor:pointer;font-family:inherit;padding:0;-webkit-appearance:none;appearance:none">
+        <option value="business">📈 Business Growth</option>
+        <option value="debt">💳 Debt Payoff</option>
+      </select>
+      <div style="display:flex;gap:6px;align-items:center">
+        <button class="pact" id="proj-toggle" onclick="toggleProjections()" style="font-size:10px">Projections: ON</button>
+        <button class="pact" id="proj-edit-btn" onclick="openForm('metrics',-1)">Edit</button>
+      </div>
+    </div>
+
+    <!-- ── Business Growth View ── -->
+    <div id="proj-business">
+      <div class="mcards" id="mcards" style="margin-bottom:10px"></div>
+      <div style="position:relative;height:160px"><canvas id="mrrC" role="img" aria-label="Growth trends"></canvas></div>
+      <div style="display:flex;gap:6px;margin-top:8px;flex-wrap:wrap" id="chart-metric-tabs">
+        <button class="tab on" style="flex:0 0 auto;font-size:10px;padding:3px 10px" onclick="setChartMetric('mrr',this)">MRR ($)</button>
+        <button class="tab" style="flex:0 0 auto;font-size:10px;padding:3px 10px" onclick="setChartMetric('leads',this)">Leads</button>
+        <button class="tab" style="flex:0 0 auto;font-size:10px;padding:3px 10px" onclick="setChartMetric('customers',this)">Customers</button>
+      </div>
+      <div id="growth-tips" style="margin-top:12px;padding-top:10px;border-top:0.5px solid var(--b)"></div>
+    </div>
+
+    <!-- ── Debt Payoff View ── -->
+    <div id="proj-debt" style="display:none">
+      <div class="mcards" id="debt-cards" style="margin-bottom:10px"></div>
+      <div style="position:relative;height:160px"><canvas id="debtC" role="img" aria-label="Debt payoff projection"></canvas></div>
+      <div id="debt-list" style="margin-top:10px;display:flex;flex-direction:column;gap:6px"></div>
+      <div id="debt-tips" style="margin-top:12px;padding-top:10px;border-top:0.5px solid var(--b)"></div>
+    </div>
+  </div>
+
   <div class="g2">
-    <!-- Business Metrics -->
-    <div class="panel">
-      <div class="ph"><span class="ptitle">Business Metrics</span><button class="pact" onclick="openForm('metrics',-1)">Edit</button></div>
-      <div class="mcards" id="mcards"></div>
-      <div class="ch" style="height:88px"><canvas id="mrrC" role="img" aria-label="MRR trend">MRR trend</canvas></div>
+    <!-- Business Metrics placeholder (kept for metrics cards, hidden) -->
+    <div style="display:none">
+      <canvas id="mrrC-hidden"></canvas>
     </div>
     <!-- Finance Goals -->
     <div class="panel">
@@ -504,7 +576,45 @@ canvas{max-width:100%}
 
 <!-- ══ PERSONAL FINANCE ══ -->
 <div class="pane" id="pane-pf">
+  <div class="pfv" id="pf-view-toggle">
+    <button data-v="overview" class="on" onclick="setPFView('overview')">Overview</button>
+    <button data-v="ledger" onclick="setPFView('ledger')">Ledger</button>
+  </div>
+
+  <div id="pf-overview">
   <div class="pfsum" id="pfsum"></div>
+
+  <!-- Connected Accounts (Plaid) -->
+  <div class="panel" style="margin-bottom:8px">
+    <div class="ph">
+      <span class="ptitle">🏦 Connected Accounts</span>
+      <div style="display:flex;gap:6px;align-items:center">
+        <span id="plaid-status" style="font-size:10px;color:var(--t3)"></span>
+        <button class="pact" id="plaid-refresh-btn" onclick="refreshBankAccounts(true)">↻ Refresh</button>
+        <button class="pact" onclick="openSimpleFinModal()">+ Link</button>
+      </div>
+    </div>
+    <div id="plaid-accounts-list">
+      <p class="empty" style="font-size:11px;text-align:center;padding:8px 0">No accounts linked yet — tap <strong>+ Link</strong> and paste a SimpleFIN Setup Token.</p>
+    </div>
+    <!-- Recent Transactions -->
+    <div id="plaid-txn-wrap" style="display:none;margin-top:12px;border-top:0.5px solid var(--b);padding-top:10px">
+      <div style="display:flex;align-items:center;justify-content:space-between;margin-bottom:6px">
+        <span style="font-size:10px;font-weight:600;text-transform:uppercase;letter-spacing:.07em;color:var(--t3)">Recent Transactions</span>
+        <button class="pact" id="txn-toggle-btn" onclick="toggleTxns()" style="font-size:10px">▶ Show</button>
+      </div>
+      <div id="plaid-txn-list" style="display:none;max-height:280px;overflow-y:auto"></div>
+    </div>
+  </div>
+
+  <!-- Budget vs Actual -->
+  <div class="panel" id="bva-panel" style="margin-bottom:8px">
+    <div class="ph">
+      <span class="ptitle">Budget vs Actual</span>
+      <button class="pact" onclick="openBudgetModal()">⚙ Set budgets</button>
+    </div>
+    <div id="bva-list" style="display:flex;flex-direction:column;gap:8px"></div>
+  </div>
   <div class="g3">
     <!-- Income -->
     <div class="panel">
@@ -524,12 +634,66 @@ canvas{max-width:100%}
     </div>
     <!-- Investments -->
     <div class="panel">
-      <div class="ph"><span class="ptitle">Investments</span><button class="pact" onclick="openForm('investment',-1)">+ Add</button></div>
+      <div class="ph">
+        <span class="ptitle">Investments</span>
+        <div style="display:flex;gap:5px;align-items:center">
+          <button class="pact" id="stock-live-btn" onclick="refreshStockPrices()" style="font-size:10px">📡 Live prices</button>
+          <button class="pact" onclick="openForm('investment',-1)">+ Add</button>
+        </div>
+      </div>
       <div id="invlist"></div>
       <div style="position:relative;height:72px;margin-top:10px;padding-top:9px;border-top:0.5px solid var(--b)">
         <canvas id="invC" role="img" aria-label="Portfolio chart">Portfolio</canvas>
       </div>
       <button class="addbtn" onclick="openForm('investment',-1)"><span style="font-size:14px;color:var(--teal)">+</span> Add investment</button>
+    </div>
+  </div>
+  </div><!-- /pf-overview -->
+
+  <!-- ══ LEDGER VIEW ══ -->
+  <div id="pf-ledger" style="display:none">
+    <div class="lg-sum" id="lg-sum"></div>
+    <div class="panel" style="padding:0;overflow:hidden">
+      <div class="lg-bar">
+        <input type="search" id="lg-search" placeholder="Search payee or memo…" oninput="renderLedger()">
+        <select id="lg-cat" onchange="renderLedger()"></select>
+        <select id="lg-range" onchange="renderLedger()">
+          <option value="all">All dates</option>
+          <option value="month">This month</option>
+          <option value="30">Last 30 days</option>
+          <option value="year">This year</option>
+        </select>
+        <select id="lg-sort" onchange="renderLedger()">
+          <option value="desc">Newest first</option>
+          <option value="asc">Oldest first</option>
+        </select>
+        <button class="pact" id="lg-import-btn" onclick="importBankToLedger()">⇣ Import from bank</button>
+        <span id="lg-status" style="font-size:10px;color:var(--t3)"></span>
+      </div>
+      <div class="lg-entry" id="lg-entry">
+        <div class="lg-entry-title" id="lg-entry-title">New entry</div>
+        <input type="date" id="lg-date" aria-label="Date">
+        <input type="text" id="lg-ref" placeholder="Ref #" aria-label="Reference number">
+        <input type="text" id="lg-payee" placeholder="Payee / source" aria-label="Payee">
+        <select id="lg-cat-in" aria-label="Category"></select>
+        <input type="text" id="lg-memo" placeholder="Memo" aria-label="Memo">
+        <input type="number" id="lg-pay" placeholder="Payment" step="0.01" min="0" aria-label="Payment">
+        <input type="number" id="lg-dep" placeholder="Deposit" step="0.01" min="0" aria-label="Deposit">
+        <div class="lg-btns">
+          <button class="btn" id="lg-rec-btn" onclick="lgRecord()" style="padding:6px 14px">Record</button>
+          <button class="btn sec" id="lg-cancel-btn" onclick="lgCancelEdit()" style="padding:6px 12px;display:none">Cancel</button>
+        </div>
+        <div class="lg-err" id="lg-err"></div>
+      </div>
+      <div class="lg-wrap">
+        <table class="lg-table">
+          <thead><tr>
+            <th>Date</th><th>Ref</th><th>Payee</th><th>Category</th><th>Memo</th>
+            <th class="num">Payment</th><th class="num">Deposit</th><th title="Cleared">✓</th><th class="num">Balance</th><th></th>
+          </tr></thead>
+          <tbody id="lg-body"></tbody>
+        </table>
+      </div>
     </div>
   </div>
 </div>
@@ -672,10 +836,13 @@ canvas{max-width:100%}
   <div class="modal"><h3 id="mh-income">Add Income</h3>
     <div class="fld"><label>Source name</label><input type="text" id="f-iname" placeholder="Freelance design"></div>
     <div class="fr">
-      <div class="fld"><label>Monthly ($)</label><input type="number" id="f-iamt" placeholder="2000"></div>
-      <div class="fld"><label>Type</label><select id="f-itype"><option>Salary</option><option>Freelance</option><option>Business</option><option>Investment</option><option>Side hustle</option><option>Passive</option><option>Other</option></select></div>
+      <div class="fld"><label>Amount ($)</label><input type="number" id="f-iamt" placeholder="2000"></div>
+      <div class="fld"><label>Frequency</label><select id="f-ifreq"><option value="monthly">Monthly</option><option value="weekly">Weekly</option><option value="yearly">Yearly</option></select></div>
     </div>
-    <div class="fld"><label>Color</label><select id="f-icolor"><option value="teal">Teal</option><option value="blue">Blue</option><option value="amber">Amber</option><option value="purple">Purple</option><option value="green">Green</option><option value="pink">Pink</option></select></div>
+    <div class="fr">
+      <div class="fld"><label>Type</label><select id="f-itype"><option>Salary</option><option>Freelance</option><option>Business</option><option>Investment</option><option>Side hustle</option><option>Passive</option><option>Other</option></select></div>
+      <div class="fld"><label>Color</label><select id="f-icolor"><option value="teal">Teal</option><option value="blue">Blue</option><option value="amber">Amber</option><option value="purple">Purple</option><option value="green">Green</option><option value="pink">Pink</option></select></div>
+    </div>
     <div class="macts"><button class="btn" onclick="closeModal('income')">Cancel</button><button class="btn btnp" onclick="saveForm('income')">Save</button></div>
   </div>
 </div>
@@ -685,9 +852,10 @@ canvas{max-width:100%}
   <div class="modal"><h3 id="mh-expense">Add Expense</h3>
     <div class="fld"><label>Name</label><input type="text" id="f-ename" placeholder="Netflix"></div>
     <div class="fr">
-      <div class="fld"><label>Monthly ($)</label><input type="number" id="f-eamt" placeholder="15"></div>
-      <div class="fld"><label>Category</label><select id="f-ecat"><option value="housing">Housing</option><option value="food">Food</option><option value="subs">Subscriptions</option><option value="clothes">Clothes</option><option value="transport">Transport</option><option value="health">Health</option><option value="entertain">Entertainment</option><option value="other">Other</option></select></div>
+      <div class="fld"><label>Amount ($)</label><input type="number" id="f-eamt" placeholder="15"></div>
+      <div class="fld"><label>Frequency</label><select id="f-efreq"><option value="monthly">Monthly</option><option value="weekly">Weekly</option><option value="yearly">Yearly</option></select></div>
     </div>
+    <div class="fld"><label>Category</label><select id="f-ecat"><option value="housing">Housing</option><option value="food">Food</option><option value="subs">Subscriptions</option><option value="clothes">Clothes</option><option value="transport">Transport</option><option value="health">Health</option><option value="entertain">Entertainment</option><option value="other">Other</option></select></div>
     <div class="macts"><button class="btn" onclick="closeModal('expense')">Cancel</button><button class="btn btnp" onclick="saveForm('expense')">Save</button></div>
   </div>
 </div>
@@ -795,6 +963,79 @@ canvas{max-width:100%}
       <button class="btn" onclick="closeModal('svcfg')">Cancel</button>
       <button class="btn" style="color:var(--coral)" onclick="clearSvcErrors()">Clear errors</button>
       <button class="btn btnp" onclick="saveSvcConfig()">Save</button>
+    </div>
+  </div>
+</div>
+
+<!-- BUDGET MODAL -->
+<div class="ov" id="ov-budget" onclick="bgClose(event,'budget')">
+  <div class="modal" style="--modal-w:480px">
+    <h3>Set Monthly Budgets</h3>
+    <p style="font-size:11px;color:var(--t3);margin-bottom:14px">Set a limit per category. Leave 0 to skip tracking that category.</p>
+    <div class="g2" style="gap:10px" id="budget-fields"></div>
+    <div class="fr" style="margin-top:16px">
+      <button class="btn" onclick="saveBudgets()">Save budgets</button>
+      <button class="btn sec" onclick="closeModal('budget')">Cancel</button>
+    </div>
+  </div>
+</div>
+
+<!-- SIMPLEFIN MODAL -->
+<div class="ov" id="ov-sfin" onclick="bgClose(event,'sfin')">
+  <div class="modal" style="--modal-w:440px">
+    <h3>Link bank accounts</h3>
+    <p style="font-size:11px;color:var(--t3);margin-bottom:10px;line-height:1.6">
+      1. Sign in at <a href="https://bridge.simplefin.org" target="_blank" rel="noopener" style="color:var(--teal)">bridge.simplefin.org</a> and connect your banks.<br>
+      2. Generate a <strong>Setup Token</strong> and paste it below.<br>
+      Testing? Use the demo token on the <a href="https://beta-bridge.simplefin.org/info/developers" target="_blank" rel="noopener" style="color:var(--teal)">SimpleFIN developer page</a> (each token works once).
+    </p>
+    <div class="fld"><label>Setup Token</label>
+      <textarea id="f-sf-token" rows="3" placeholder="Paste Setup Token" style="font-size:12px;font-family:monospace;width:100%;resize:vertical" autocomplete="off" autocapitalize="off" spellcheck="false"></textarea>
+    </div>
+    <div id="sf-err" style="display:none;font-size:11px;color:var(--coral);margin-top:6px"></div>
+    <div class="fr" style="margin-top:14px">
+      <button class="btn" id="sf-connect-btn" onclick="claimSimpleFin()">Connect</button>
+      <button class="btn sec" onclick="closeModal('sfin')">Cancel</button>
+    </div>
+  </div>
+</div>
+
+<!-- DEBT MODAL -->
+<div class="ov" id="ov-debt" onclick="bgClose(event,'debt')">
+  <div class="modal" style="--modal-w:480px">
+    <h3>Manage Debts</h3>
+    <p style="font-size:11px;color:var(--t3);margin-bottom:14px">Add each debt with its current balance, interest rate, and your monthly payment.</p>
+    <div id="debt-modal-list" style="display:flex;flex-direction:column;gap:8px;margin-bottom:12px"></div>
+    <div style="background:var(--bg2);border:0.5px solid var(--b);border-radius:var(--r);padding:12px;margin-bottom:14px">
+      <div style="font-size:10px;font-weight:600;color:var(--t3);text-transform:uppercase;letter-spacing:.06em;margin-bottom:10px">Add / Edit Debt</div>
+      <input type="hidden" id="f-debt-idx" value="-1">
+      <div class="g2" style="gap:8px;margin-bottom:8px">
+        <div class="fld"><label>Name</label><input type="text" id="f-debt-name" placeholder="Credit Card"></div>
+        <div class="fld">
+          <label>Color</label>
+          <select id="f-debt-color">
+            <option value="coral">Red</option>
+            <option value="blue">Blue</option>
+            <option value="amber">Amber</option>
+            <option value="teal">Teal</option>
+            <option value="purple">Purple</option>
+            <option value="green">Green</option>
+            <option value="pink">Pink</option>
+          </select>
+        </div>
+      </div>
+      <div class="g3" style="gap:8px">
+        <div class="fld"><label>Balance ($)</label><input type="number" id="f-debt-balance" placeholder="5000" min="0"></div>
+        <div class="fld"><label>Interest Rate (%)</label><input type="number" id="f-debt-rate" placeholder="19.99" step="0.01" min="0"></div>
+        <div class="fld"><label>Monthly Payment ($)</label><input type="number" id="f-debt-monthly" placeholder="300" min="0"></div>
+      </div>
+      <div class="fr" style="margin-top:10px">
+        <button class="btn" onclick="saveDebtEntry()">Save debt</button>
+        <button class="btn sec" onclick="clearDebtForm()">Clear</button>
+      </div>
+    </div>
+    <div class="fr">
+      <button class="btn sec" onclick="closeModal('debt')">Done</button>
     </div>
   </div>
 </div>
@@ -994,7 +1235,8 @@ const DEFS={
       {ticker:'BTC',name:'Bitcoin',value:8500,cost:6000,color:'amber'},
       {ticker:'AAPL',name:'Apple',value:4200,cost:3800,color:'blue'},
       {ticker:'CASH',name:'Savings',value:6000,cost:6000,color:'green'}
-    ]
+    ],
+    budgets:{housing:0,food:0,clothes:0,transport:0,health:0,entertain:0,subs:0,other:0}
   },
   tracker:[
     {name:'SaaS MVP',desc:'Subscription productivity tool',stage:3,priority:'high',target:'2026-08-01',notes:'Auth and billing complete'},
@@ -1023,6 +1265,11 @@ const DEFS={
     {id:'oracle',name:'Oracle',desc:'Local Network',
      healthUrl:'',restartUrl:'',stopUrl:'',apiKey:'',
      status:'unknown',responseTime:null,lastChecked:null,uptimeStart:null,errors:[]}
+  ],
+  ledger:{opening:0,entries:[]},
+  debts:[
+    {name:'Credit Card',balance:5000,rate:19.99,monthly:300,color:'coral'},
+    {name:'Car Loan',balance:12000,rate:6.5,monthly:350,color:'blue'}
   ]
 };
 
@@ -1031,7 +1278,9 @@ const DEFS={
 // GitHub Pages:       set NAS_URL = 'https://cmndcntr.xyz'
 const NAS_URL   = '';
 /* ══ SESSION / LOGIN ═════════════════════════════════ */
-let _session = localStorage.getItem('cc_session') || '';
+let _session      = localStorage.getItem('cc_session') || '';
+let _username     = localStorage.getItem('cc_username') || '';
+let _allowedTabs  = (localStorage.getItem('cc_tabs') || 'all'); // 'all' or comma-separated list
 
 function authHeaders(extra){
   const h = Object.assign({'Content-Type':'application/json'}, extra||{});
@@ -1068,42 +1317,74 @@ function hideLogin(){
   if(lb)lb.style.display=_session?'inline-block':'none';
   const eb=document.getElementById('export-btn');
   if(eb)eb.style.display='inline-block';
+  // Update avatar initial from username
+  const ab=document.getElementById('avatar-btn');
+  if(ab&&_username) ab.textContent=_username[0].toUpperCase();
+  // Update greeting
+  const gr=document.getElementById('greeting');
+  if(gr&&_username) gr.textContent='Welcome, '+_username.charAt(0).toUpperCase()+_username.slice(1);
+  // Apply tab access control
+  applyTabAccess();
 }
 
 async function doLogin(){
+  const user=document.getElementById('login-user').value.trim();
   const pw=document.getElementById('login-pw').value;
   const err=document.getElementById('login-err');
   const btn=document.getElementById('login-btn');
   err.style.display='none';
-  btn.disabled=true; btn.textContent='Checking…';
+  if(!user){err.textContent='Please enter your username';err.style.display='block';return;}
+  if(btn.disabled)return; // prevent double-tap
+  btn.disabled=true; btn.textContent='Signing in…';
+  let success=false;
   try{
+    const ctrl=new AbortController();
+    const tid=setTimeout(()=>ctrl.abort(),10000);
     const r=await fetch('/api/login',{
       method:'POST',
       headers:{'Content-Type':'application/json'},
-      body:JSON.stringify({password:pw}),
-      signal:AbortSignal.timeout(8000)
+      body:JSON.stringify({username:user,password:pw}),
+      signal:ctrl.signal
     });
-    if(!r.ok){err.style.display='block';btn.disabled=false;btn.textContent='Enter';return;}
-    const {token}=await r.json();
-    _session=token;
+    clearTimeout(tid);
+    if(!r.ok){
+      err.textContent='Incorrect username or password';
+      err.style.display='block';
+      return;
+    }
+    const {token,username,tabs}=await r.json();
+    _session=token; _username=username||user; _allowedTabs=tabs||'all';
     localStorage.setItem('cc_session',token);
+    localStorage.setItem('cc_username',_username);
+    localStorage.setItem('cc_tabs',_allowedTabs);
+    success=true;
     hideLogin();
     initApp();
   }catch(e){
-    err.textContent='Could not reach server — check your connection';
+    err.textContent=e.name==='AbortError'?'Request timed out — check your connection':'Could not reach server — check your connection';
     err.style.display='block';
-    btn.disabled=false; btn.textContent='Enter';
+  }finally{
+    if(!success){btn.disabled=false;btn.textContent='Sign in';}
   }
 }
 
 async function doLogout(){
   if(_session){
     fetch('/api/logout',{method:'POST',headers:{'X-Session-Token':_session}}).catch(()=>{});
-    _session='';
+    _session=''; _username=''; _allowedTabs='all';
     localStorage.removeItem('cc_session');
+    localStorage.removeItem('cc_username');
+    localStorage.removeItem('cc_tabs');
   }
+  // Reset avatar
+  const ab=document.getElementById('avatar-btn');
+  if(ab)ab.textContent='?';
+  // Reset bg poll
+  if(window._bgPollTimer){clearInterval(window._bgPollTimer);window._bgPollTimer=null;}
   const ls=document.getElementById('login-screen');
   ls.style.display='flex'; ls.classList.remove('hide');
+  const uf=document.getElementById('login-user');
+  if(uf)uf.value='';
   const pw=document.getElementById('login-pw');
   pw.value=''; pw.type='password'; _loginPwVisible=false;
   const svg=document.getElementById('eye-svg');
@@ -1117,11 +1398,24 @@ async function doLogout(){
 async function validateSession(){
   if(!_session) return false;
   try{
-    const r=await fetch('/api/data',{
+    const r=await fetch('/api/whoami',{
       headers:{'X-Session-Token':_session},
       signal:AbortSignal.timeout(5000)
     });
-    if(r.status===401){_session='';localStorage.removeItem('cc_session');return false;}
+    if(r.status===401){
+      _session='';_username='';_allowedTabs='all';
+      localStorage.removeItem('cc_session');
+      localStorage.removeItem('cc_username');
+      localStorage.removeItem('cc_tabs');
+      return false;
+    }
+    if(r.ok){
+      const data=await r.json();
+      _username=data.username||_username;
+      _allowedTabs=data.tabs||'all';
+      localStorage.setItem('cc_username',_username);
+      localStorage.setItem('cc_tabs',_allowedTabs);
+    }
     return true;
   }catch(e){ return true; } // network error = offline, keep session
 }
@@ -1187,6 +1481,9 @@ function migrate(p){
   if(!p.personal)  p.personal=JSON.parse(JSON.stringify(DEFS.personal));
   if(!p.gas)       p.gas=JSON.parse(JSON.stringify(DEFS.gas));
   if(!p.services)  p.services=JSON.parse(JSON.stringify(DEFS.services));
+  if(!p.personal.budgets) p.personal.budgets={housing:0,food:0,clothes:0,transport:0,health:0,entertain:0,subs:0,other:0};
+  if(!p.debts) p.debts=JSON.parse(JSON.stringify(DEFS.debts));
+  if(!p.ledger) p.ledger={opening:0,entries:[]};
   // v4→v5: rename old 'cloud-continuum' (NAS+PC combined) → 'cc-nas', add 'cc-pc'
   const oldCC=p.services.find(s=>s.id==='cloud-continuum');
   if(oldCC){ oldCC.id='cc-nas'; oldCC.name='Cloud-Continuum (NAS)'; oldCC.desc='UGREEN NAS'; }
@@ -1230,6 +1527,7 @@ function importData(){
   inp.click();
 }
 function save(){
+  D._savedAt=Date.now();
   localStorage.setItem('cc_v4',JSON.stringify(D));
   clearTimeout(_syncTimer);
   _syncTimer=setTimeout(()=>saveToNAS(D),600);
@@ -1239,6 +1537,7 @@ function renderAll(){
   loadDaily();
   renderMetrics();renderMRRChart();renderFinance();renderDProjects();renderHabits();updateSbar();
   updateSvcPills();
+  if(_projView==='debt'){renderDebtChart();renderDebtTips();}
   if(activeTab==='pf')renderPF();
   if(activeTab==='tracker')renderTracker();
   if(activeTab==='nut')renderNut();
@@ -1282,6 +1581,47 @@ function updateSbar(){
 /* Tab switching */
 let activeTab='dash';
 const TABS=['dash','pf','tracker','nut','gas','svc'];
+const TAB_LABELS={dash:'Dashboard',pf:'Finances',tracker:'Tracker',nut:'Nutrition',gas:'Gas',svc:'Services'};
+
+function applyTabAccess(){
+  // Show only allowed tabs; hide the rest
+  const allowed = _allowedTabs==='all'
+    ? TABS
+    : _allowedTabs.split(',').map(t=>t.trim()).filter(t=>TABS.includes(t));
+  document.querySelectorAll('.tab').forEach((btn,i)=>{
+    const id=TABS[i];
+    btn.style.display=allowed.includes(id)?'':'none';
+  });
+  // If current active tab is not allowed, switch to first allowed
+  if(!allowed.includes(activeTab)){
+    switchTab(allowed[0]||'dash');
+  }
+}
+
+function startBgPoll(){
+  if(window._bgPollTimer)clearInterval(window._bgPollTimer);
+  window._bgPollTimer=setInterval(async()=>{
+    if(!_session)return;
+    try{
+      const r=await fetch('/api/data',{headers:authHeaders(),signal:AbortSignal.timeout(8000)});
+      if(r.status===401){clearInterval(window._bgPollTimer);window._bgPollTimer=null;return;}
+      if(r.ok){
+        const nasData=await r.json();
+        if(nasData){
+          const incoming=migrate(nasData);
+          // Merge: use NAS version if newer (simple timestamp comparison)
+          if(!D._savedAt||!incoming._savedAt||incoming._savedAt>D._savedAt){
+            D=incoming;
+            localStorage.setItem('cc_v4',JSON.stringify(D));
+            renderAll();
+            setSyncStatus('synced');
+          }
+        }
+      }
+    }catch(e){/* offline — ignore */}
+  },30000); // poll every 30 seconds
+}
+
 function switchTab(t){
   activeTab=t;
   document.querySelectorAll('.tab').forEach((b,i)=>{
@@ -1290,7 +1630,7 @@ function switchTab(t){
     if(on) b.scrollIntoView({inline:'nearest',block:'nearest',behavior:'smooth'});
   });
   document.querySelectorAll('.pane').forEach((p,i)=>p.classList.toggle('on',TABS[i]===t));
-  if(t==='pf')renderPF();
+  if(t==='pf'){renderPF();refreshBankAccounts(false);}
   if(t==='tracker')renderTracker();
   if(t==='nut')renderNut();
   if(t==='gas')renderGas();
@@ -1315,10 +1655,405 @@ function renderMetrics(){
     <span class="mbadge ${c.type}">${c.badge}</span></div>`).join('');
 }
 let mrrCI=null;
+let _chartMetric='mrr'; // 'mrr' | 'leads' | 'customers'
+let _showProjections=true;
+
+function setChartMetric(m,btn){
+  _chartMetric=m;
+  document.querySelectorAll('#chart-metric-tabs .tab').forEach(b=>b.classList.remove('on'));
+  btn.classList.add('on');
+  renderMRRChart();
+  renderGrowthTips();
+}
+
+function toggleProjections(){
+  _showProjections=!_showProjections;
+  const btn=document.getElementById('proj-toggle');
+  if(btn)btn.textContent='📈 Projections: '+(_showProjections?'ON':'OFF');
+  renderMRRChart();
+}
+
 function renderMRRChart(){
   if(mrrCI){mrrCI.destroy();mrrCI=null;}
-  mrrCI=new Chart(document.getElementById('mrrC'),{type:'line',data:{labels:D.metrics.histLabels,datasets:[{data:D.metrics.history,borderColor:'#1d9e75',backgroundColor:'rgba(29,158,117,.06)',borderWidth:1.5,pointRadius:2,pointBackgroundColor:'#1d9e75',fill:true,tension:.4}]},options:{responsive:true,maintainAspectRatio:false,animation:{duration:400},plugins:{legend:{display:false},tooltip:{callbacks:{label:c=>'$'+c.parsed.y.toLocaleString()}}},scales:{x:{grid:{display:false},ticks:{font:{size:9},color:'#88877f'}},y:{grid:{color:'rgba(0,0,0,.04)',lineWidth:.5},ticks:{font:{size:9},color:'#88877f',callback:v=>'$'+(v>=1000?(v/1000).toFixed(0)+'k':v)},beginAtZero:false}}}});
+  const m=D.metrics;
+  const histData   = _chartMetric==='mrr'?m.history:_chartMetric==='leads'?Array(m.history.length).fill(m.leads):Array(m.history.length).fill(m.customers);
+  const labels     = [...m.histLabels];
+  const isMRR      = _chartMetric==='mrr';
+  const color      = _chartMetric==='mrr'?'#1d9e75':_chartMetric==='leads'?'#185fa5':'#534ab7';
+  const colorBg    = _chartMetric==='mrr'?'rgba(29,158,117,.06)':_chartMetric==='leads'?'rgba(24,95,165,.06)':'rgba(83,74,183,.06)';
+
+  // Project 3 months forward using avg growth rate
+  const projData   = [...histData];
+  const projLabels = [...labels];
+  if(_showProjections && histData.length>=2){
+    const gr = m.growth/100;
+    const ml = ['Jan','Feb','Mar','Apr','May','Jun','Jul','Aug','Sep','Oct','Nov','Dec'];
+    let last = histData[histData.length-1];
+    const now = new Date();
+    for(let k=1;k<=3;k++){
+      const d=new Date(now);d.setMonth(now.getMonth()+k);
+      projLabels.push(ml[d.getMonth()]);
+      last = last*(1+gr);
+      projData.push(null); // actual stops
+    }
+    // Projected dataset separately
+  }
+
+  const datasets=[{
+    label:'Actual',
+    data:histData,
+    borderColor:color,
+    backgroundColor:colorBg,
+    borderWidth:2,
+    pointRadius:3,
+    pointHoverRadius:6,
+    pointBackgroundColor:color,
+    fill:true,
+    tension:.4
+  }];
+
+  if(_showProjections && histData.length>=2){
+    const gr=m.growth/100;
+    const proj=[];
+    for(let k=0;k<histData.length;k++) proj.push(null);
+    proj[histData.length-1]=histData[histData.length-1]; // connect
+    let last=histData[histData.length-1];
+    for(let k=0;k<3;k++){last=last*(1+gr);proj.push(Math.round(last));}
+    datasets.push({
+      label:'Projected',
+      data:proj,
+      borderColor:color,
+      backgroundColor:'transparent',
+      borderWidth:1.5,
+      borderDash:[4,3],
+      pointRadius:3,
+      pointHoverRadius:6,
+      pointBackgroundColor:'white',
+      pointBorderColor:color,
+      pointBorderWidth:1.5,
+      fill:false,
+      tension:.4
+    });
+    projLabels.splice(histData.length); // keep actual labels
+    for(let k=1;k<=3;k++){
+      const d=new Date();d.setMonth(d.getMonth()+k);
+      projLabels.push(['Jan','Feb','Mar','Apr','May','Jun','Jul','Aug','Sep','Oct','Nov','Dec'][d.getMonth()]+' (est)');
+    }
+  }
+
+  const isMoney=_chartMetric==='mrr';
+  mrrCI=new Chart(document.getElementById('mrrC'),{
+    type:'line',
+    data:{labels:_showProjections&&histData.length>=2?projLabels:labels,datasets},
+    options:{
+      responsive:true,
+      maintainAspectRatio:false,
+      interaction:{mode:'index',intersect:false},
+      animation:{duration:400},
+      plugins:{
+        legend:{display:_showProjections,labels:{font:{size:9},boxWidth:12,padding:8}},
+        tooltip:{callbacks:{label:c=>c.parsed.y!=null?(isMoney?'$'+Math.round(c.parsed.y).toLocaleString():c.parsed.y.toFixed(0)+' '+(_chartMetric==='leads'?'leads':'customers')):'N/A'}}
+      },
+      scales:{
+        x:{grid:{display:false},ticks:{font:{size:9},color:'#88877f',maxRotation:0}},
+        y:{grid:{color:'rgba(0,0,0,.04)',lineWidth:.5},ticks:{font:{size:9},color:'#88877f',callback:v=>isMoney?'$'+(v>=1000?(v/1000).toFixed(0)+'k':Math.round(v)):Math.round(v)},beginAtZero:false}
+      }
+    }
+  });
+  renderGrowthTips();
 }
+
+const GROWTH_TIPS={
+  mrr:[
+    {icon:'💡',title:'Price anchoring',tip:'Offer 3 tiers — most customers choose the middle. Raise middle-tier price by 20% and watch MRR jump without losing volume.'},
+    {icon:'🔁',title:'Annual plan incentive',tip:'Offer 2 months free on annual plans. It locks in cash upfront and reduces churn by ~40% compared to monthly billing.'},
+    {icon:'📊',title:'Expansion revenue',tip:'Identify your top 20% of customers and offer them an upsell. Expansion MRR costs 5× less to acquire than new customers.'},
+    {icon:'🎯',title:'Churn kills compounding',tip:'A 2% monthly churn wipes out all growth below ~25% MoM. Prioritize one "save" touch per churning customer before cancellation.'},
+    {icon:'⚡',title:'Quick win: usage emails',tip:'Auto-email customers when they hit 80% of their plan limit. These users convert to upgrades at 3× the rate of cold outreach.'}
+  ],
+  leads:[
+    {icon:'🔍',title:'SEO compound effect',tip:'One quality blog post targeting a low-competition keyword can generate leads for years. Invest in 2 posts/month consistently.'},
+    {icon:'🤝',title:'Partner referrals',tip:'Identify 5 complementary tools your customers also use. A simple referral agreement with each can double your inbound leads in 90 days.'},
+    {icon:'📧',title:'Cold email that works',tip:'Personalize the first 2 lines, keep it under 75 words, and ask one specific question. Reply rates jump from 1% to 8–12%.'},
+    {icon:'🎁',title:'Lead magnet ROI',tip:'A free tool or template that solves one specific pain converts visitors to leads at 5–15%. Generic ebooks convert at <1%.'},
+    {icon:'📱',title:'LinkedIn organic reach',tip:'Post one insight from a customer conversation per week. Founder-led content on LinkedIn drives 3× more qualified leads than paid ads at early stage.'}
+  ],
+  customers:[
+    {icon:'⏱',title:'Speed to close',tip:'Leads that receive a response within 5 minutes are 9× more likely to convert. Automate a "book a call" link in your first reply.'},
+    {icon:'🧪',title:'Free trial optimization',tip:'Trials that activate a "core action" in day 1 convert at 3× the rate. Identify your activation moment and make it frictionless.'},
+    {icon:'💬',title:'Objection mapping',tip:'Write down the last 10 reasons people didn\'t buy. Each objection is a product or messaging gap — fix the top 3 and watch close rate rise.'},
+    {icon:'📞',title:'Demo-to-close ratio',tip:'If you\'re closing <20% of demos, the problem is usually qualification, not the pitch. Add 2 qualifying questions before every demo.'},
+    {icon:'🏆',title:'Social proof timing',tip:'Show case studies at the moment of hesitation — pricing page and proposal stage. Customers who see relevant case studies close 28% more.'}
+  ]
+};
+
+function renderGrowthTips(){
+  const el=document.getElementById('growth-tips');
+  if(!el)return;
+  const tips=GROWTH_TIPS[_chartMetric]||GROWTH_TIPS.mrr;
+  const tip=tips[Math.floor(Date.now()/86400000)%tips.length]; // rotate daily
+  el.innerHTML=`
+    <div style="display:flex;align-items:flex-start;gap:10px">
+      <span style="font-size:18px;flex-shrink:0">${tip.icon}</span>
+      <div>
+        <div style="font-size:10px;font-weight:600;color:var(--t2);text-transform:uppercase;letter-spacing:.06em;margin-bottom:3px">Pro tip · ${tip.title}</div>
+        <div style="font-size:11px;color:var(--t2);line-height:1.6">${tip.tip}</div>
+      </div>
+    </div>`;
+}
+/* ══ PROJECTION VIEW SWITCH ═══════════════════════════ */
+let _projView='business'; // 'business' | 'debt'
+
+function switchProjectionView(view){
+  _projView=view;
+  document.getElementById('proj-business').style.display=view==='business'?'':'none';
+  document.getElementById('proj-debt').style.display=view==='debt'?'':'none';
+  const editBtn=document.getElementById('proj-edit-btn');
+  if(editBtn){
+    editBtn.textContent='Edit';
+    editBtn.onclick=view==='business'?()=>openForm('metrics',-1):()=>openDebtModal();
+  }
+  if(view==='business'){renderMRRChart();}
+  else{renderDebtChart();renderDebtTips();}
+}
+
+/* ══ DEBT CALCULATION ════════════════════════════════= */
+function calcDebtProjection(debts){
+  if(!debts||!debts.length)return{totals:[],labels:[],totalInterest:0,freeMonth:0};
+  let bals=debts.map(d=>({...d,balance:parseFloat(d.balance)||0}));
+  const totals=[];
+  const labels=[];
+  let totalInterest=0;
+  let total=bals.reduce((s,d)=>s+d.balance,0);
+  totals.push(Math.round(total));
+  labels.push('Now');
+  let freeMonth=0;
+  for(let m=1;m<=120;m++){
+    bals.forEach(d=>{
+      if(d.balance>0.01){
+        const interest=d.balance*(parseFloat(d.rate)||0)/100/12;
+        totalInterest+=interest;
+        d.balance+=interest;
+        const pay=Math.min(d.balance,parseFloat(d.monthly)||0);
+        d.balance=Math.max(0,d.balance-pay);
+      }
+    });
+    total=bals.reduce((s,d)=>s+d.balance,0);
+    totals.push(Math.round(total));
+    const now=new Date();
+    const mo=new Date(now);mo.setMonth(now.getMonth()+m);
+    const ml=['Jan','Feb','Mar','Apr','May','Jun','Jul','Aug','Sep','Oct','Nov','Dec'];
+    labels.push(ml[mo.getMonth()]+' \''+(mo.getFullYear()%100).toString().padStart(2,'0'));
+    if(total<0.01&&!freeMonth){freeMonth=m;break;}
+  }
+  return{totals,labels,totalInterest:Math.round(totalInterest),freeMonth};
+}
+
+function renderDebtCards(){
+  const debts=D.debts||[];
+  const totalBalance=debts.reduce((s,d)=>s+(parseFloat(d.balance)||0),0);
+  const totalPayment=debts.reduce((s,d)=>s+(parseFloat(d.monthly)||0),0);
+  const {freeMonth,totalInterest}=calcDebtProjection(debts);
+  let freeTxt='—';
+  if(freeMonth>0){
+    const d=new Date();d.setMonth(d.getMonth()+freeMonth);
+    freeTxt=d.toLocaleString('default',{month:'short',year:'numeric'});
+  }else if(debts.length&&totalBalance>0){freeTxt='>10 yrs';}
+  const cards=[
+    {label:'Total Debt',value:'$'+Math.round(totalBalance).toLocaleString(),badge:debts.length+' '+(debts.length===1?'account':'accounts'),type:'dn'},
+    {label:'Monthly Payments',value:'$'+Math.round(totalPayment).toLocaleString(),badge:'/mo',type:'neu'},
+    {label:'Debt-Free Date',value:freeTxt,badge:freeMonth>0?freeMonth+' mo away':'projected',type:freeMonth>0?'up':'neu'},
+    {label:'Total Interest',value:'$'+(totalInterest||0).toLocaleString(),badge:'cost of debt',type:'dn'}
+  ];
+  const el=document.getElementById('debt-cards');
+  if(!el)return;
+  el.innerHTML=cards.map(c=>`
+    <div class="mc"><div class="mlbl">${c.label}</div><div class="mval">${c.value}</div>
+    <span class="mbadge ${c.type}">${c.badge}</span></div>`).join('');
+}
+
+let debtCI=null;
+function renderDebtChart(){
+  renderDebtCards();
+  if(debtCI){debtCI.destroy();debtCI=null;}
+  const debts=D.debts||[];
+  if(!debts.length||!document.getElementById('debtC'))return;
+  const {totals,labels}=calcDebtProjection(debts);
+  if(!totals.length)return;
+
+  // Split into actual (just the starting point) + projected
+  const actualData=totals.map((_,i)=>i===0?totals[0]:null);
+  const projData=_showProjections?totals.map(v=>v):null;
+  const color='#993c1d'; // coral
+  const colorBg='rgba(153,60,29,.06)';
+
+  const datasets=[{
+    label:'Remaining Debt',
+    data:_showProjections?projData:totals,
+    borderColor:color,
+    backgroundColor:colorBg,
+    borderWidth:_showProjections?1.5:2,
+    borderDash:_showProjections?[4,3]:undefined,
+    pointRadius:(ctx)=>ctx.dataIndex===0?3:_showProjections?2:3,
+    pointHoverRadius:6,
+    pointBackgroundColor:(ctx)=>ctx.dataIndex===0?color:'white',
+    pointBorderColor:color,
+    pointBorderWidth:1.5,
+    fill:true,
+    tension:.4
+  }];
+
+  if(_showProjections){
+    // Show first point as "actual" solid dot
+    datasets.unshift({
+      label:'Current',
+      data:totals.map((_,i)=>i===0?totals[0]:null),
+      borderColor:color,
+      backgroundColor:colorBg,
+      borderWidth:2,
+      pointRadius:4,
+      pointHoverRadius:7,
+      pointBackgroundColor:color,
+      fill:true,
+      tension:.4
+    });
+  }
+
+  debtCI=new Chart(document.getElementById('debtC'),{
+    type:'line',
+    data:{labels,datasets},
+    options:{
+      responsive:true,
+      maintainAspectRatio:false,
+      interaction:{mode:'index',intersect:false},
+      animation:{duration:400},
+      plugins:{
+        legend:{display:false},
+        tooltip:{callbacks:{label:c=>c.parsed.y!=null?'$'+Math.round(c.parsed.y).toLocaleString()+' remaining':'N/A'}}
+      },
+      scales:{
+        x:{grid:{display:false},ticks:{font:{size:9},color:'#88877f',maxRotation:0,maxTicksLimit:8}},
+        y:{grid:{color:'rgba(0,0,0,.04)',lineWidth:.5},ticks:{font:{size:9},color:'#88877f',callback:v=>'$'+(v>=1000?(v/1000).toFixed(0)+'k':Math.round(v))},beginAtZero:true}
+      }
+    }
+  });
+
+  // Render per-debt breakdown list
+  renderDebtList();
+}
+
+function renderDebtList(){
+  const el=document.getElementById('debt-list');
+  if(!el)return;
+  const debts=D.debts||[];
+  if(!debts.length){el.innerHTML='<p class="empty" style="font-size:11px;color:var(--t3);text-align:center;padding:8px">No debts added. Tap Edit to add your debts.</p>';return;}
+  el.innerHTML=debts.map((d,i)=>{
+    const c=CM[d.color]||CM.coral;
+    const bal=parseFloat(d.balance)||0;
+    const pay=parseFloat(d.monthly)||0;
+    const rate=parseFloat(d.rate)||0;
+    // Simple months to payoff for this debt alone
+    let mos=0;
+    let b=bal;
+    while(b>0.01&&mos<120){b+=b*rate/100/12;b=Math.max(0,b-pay);mos++;}
+    const mosTxt=mos>0&&mos<120?mos+'mo':bal<=0?'Paid!':'>10yr';
+    return `<div style="display:flex;align-items:center;gap:10px;padding:7px 0;border-bottom:0.5px solid var(--b)">
+      <div style="width:8px;height:8px;border-radius:50%;background:${c.h};flex-shrink:0"></div>
+      <span style="flex:1;font-size:12px;font-weight:500;color:var(--t)">${d.name}</span>
+      <span style="font-size:11px;color:var(--t2)">$${Math.round(bal).toLocaleString()}</span>
+      <span style="font-size:10px;color:var(--t3)">${rate}% · $${pay}/mo</span>
+      <span style="font-size:10px;padding:2px 7px;border-radius:100px;background:${b<=0?'var(--teal-l)':'var(--coral-l)'};color:${b<=0?'var(--teal-d)':'var(--coral)'};flex-shrink:0">${mosTxt}</span>
+      <button class="lact ledit" onclick="editDebtEntry(${i})" title="Edit" style="font-size:11px;padding:0 4px">✎</button>
+      <button class="lact ldel" onclick="deleteDebt(${i})" title="Delete" style="font-size:11px;padding:0 4px">×</button>
+    </div>`;
+  }).join('');
+}
+
+const DEBT_TIPS=[
+  {icon:'⚡',title:'Avalanche method',tip:'Pay minimums on all debts, then throw every extra dollar at the highest-interest debt first. This saves the most money — often thousands in interest vs. the snowball method.'},
+  {icon:'🌨',title:'Snowball method',tip:'Pay minimums on all debts, then attack the smallest balance first. Each payoff gives a psychological win that keeps momentum — studies show higher completion rates vs. avalanche.'},
+  {icon:'📞',title:'Negotiate your rate',tip:'Call your credit card company and ask for a rate reduction. If you\'ve been a customer >12 months with on-time payments, 60–70% of callers get a rate cut — just by asking.'},
+  {icon:'💰',title:'Apply windfalls instantly',tip:'Tax refunds, bonuses, and gifts should hit your highest-rate debt before hitting your bank account. Even a $500 extra payment on 20% APR saves ~$100/yr in interest going forward.'},
+  {icon:'🔄',title:'Balance transfer strategy',tip:'A 0% APR balance transfer card buys 12–21 months of interest-free payoff time. Transfer your highest-rate balance and pay it down aggressively — but set a calendar reminder before the promo rate expires.'},
+  {icon:'📉',title:'Every dollar counts',tip:'An extra $50/month on a $10k debt at 18% APR cuts payoff time by over 2 years and saves $3,000+ in interest. Small consistent payments compound in your favor over time.'}
+];
+
+function renderDebtTips(){
+  const el=document.getElementById('debt-tips');
+  if(!el)return;
+  const tip=DEBT_TIPS[Math.floor(Date.now()/86400000)%DEBT_TIPS.length];
+  el.innerHTML=`
+    <div style="display:flex;align-items:flex-start;gap:10px">
+      <span style="font-size:18px;flex-shrink:0">${tip.icon}</span>
+      <div>
+        <div style="font-size:10px;font-weight:600;color:var(--t2);text-transform:uppercase;letter-spacing:.06em;margin-bottom:3px">Debt tip · ${tip.title}</div>
+        <div style="font-size:11px;color:var(--t2);line-height:1.6">${tip.tip}</div>
+      </div>
+    </div>`;
+}
+
+/* ── Debt modal ── */
+function openDebtModal(){
+  renderDebtModalList();
+  clearDebtForm();
+  openModal('debt');
+}
+function renderDebtModalList(){
+  const debts=D.debts||[];
+  const el=document.getElementById('debt-modal-list');
+  if(!el)return;
+  if(!debts.length){el.innerHTML='<p style="font-size:11px;color:var(--t3);text-align:center;padding:6px 0">No debts yet — add one below.</p>';return;}
+  el.innerHTML=debts.map((d,i)=>{
+    const c=CM[d.color]||CM.coral;
+    return `<div style="display:flex;align-items:center;gap:8px;padding:7px 10px;background:var(--bg2);border-radius:var(--r);border:0.5px solid var(--b)">
+      <div style="width:8px;height:8px;border-radius:50%;background:${c.h};flex-shrink:0"></div>
+      <span style="flex:1;font-size:12px;font-weight:500">${d.name}</span>
+      <span style="font-size:11px;color:var(--t3)">$${Math.round(parseFloat(d.balance)||0).toLocaleString()} · ${d.rate}%</span>
+      <button class="lact ledit" onclick="editDebtEntry(${i})" style="font-size:11px;padding:0 5px">✎</button>
+      <button class="lact ldel" onclick="deleteDebt(${i})" style="font-size:11px;padding:0 5px">×</button>
+    </div>`;
+  }).join('');
+}
+function editDebtEntry(i){
+  const d=D.debts[i];
+  document.getElementById('f-debt-idx').value=i;
+  document.getElementById('f-debt-name').value=d.name||'';
+  document.getElementById('f-debt-balance').value=d.balance||'';
+  document.getElementById('f-debt-rate').value=d.rate||'';
+  document.getElementById('f-debt-monthly').value=d.monthly||'';
+  document.getElementById('f-debt-color').value=d.color||'coral';
+}
+function clearDebtForm(){
+  document.getElementById('f-debt-idx').value='-1';
+  document.getElementById('f-debt-name').value='';
+  document.getElementById('f-debt-balance').value='';
+  document.getElementById('f-debt-rate').value='';
+  document.getElementById('f-debt-monthly').value='';
+  document.getElementById('f-debt-color').value='coral';
+}
+function saveDebtEntry(){
+  const name=document.getElementById('f-debt-name').value.trim();
+  const balance=parseFloat(document.getElementById('f-debt-balance').value)||0;
+  const rate=parseFloat(document.getElementById('f-debt-rate').value)||0;
+  const monthly=parseFloat(document.getElementById('f-debt-monthly').value)||0;
+  const color=document.getElementById('f-debt-color').value||'coral';
+  if(!name){document.getElementById('f-debt-name').focus();return;}
+  const idx=parseInt(document.getElementById('f-debt-idx').value);
+  if(!D.debts)D.debts=[];
+  if(idx>=0){D.debts[idx]={name,balance,rate,monthly,color};}
+  else{D.debts.push({name,balance,rate,monthly,color});}
+  save();
+  renderDebtModalList();
+  clearDebtForm();
+  if(_projView==='debt'){renderDebtChart();renderDebtTips();}
+}
+function deleteDebt(i){
+  D.debts.splice(i,1);
+  save();
+  renderDebtModalList();
+  if(_projView==='debt'){renderDebtChart();renderDebtTips();}
+}
+
 function renderFinance(){
   const f=D.finance;
   document.getElementById('fsumm').innerHTML=`
@@ -1360,11 +2095,23 @@ function renderHabits(){
 }
 
 /* ══ PERSONAL FINANCE RENDERS ═══════════════════════ */
+// Convert any frequency amount to monthly equivalent
+function toMonthly(amount,freq){
+  if(freq==='weekly')  return amount*(52/12);
+  if(freq==='yearly')  return amount/12;
+  return amount; // monthly (default)
+}
+function freqLabel(freq){
+  return freq==='weekly'?'/wk':freq==='yearly'?'/yr':'/mo';
+}
+
 let expCI=null,invCI=null;
 function renderPF(){
+  applyPFView();
+  if(_pfView==='ledger'){renderLedger();return;}
   const p=D.personal;
-  const totInc=p.income.reduce((s,x)=>s+x.amount,0);
-  const totExp=p.expenses.reduce((s,x)=>s+x.amount,0);
+  const totInc=p.income.reduce((s,x)=>s+toMonthly(x.amount,x.freq),0);
+  const totExp=p.expenses.reduce((s,x)=>s+toMonthly(x.amount,x.freq),0);
   const totInv=p.investments.reduce((s,x)=>s+x.value,0);
   const totCost=p.investments.reduce((s,x)=>s+x.cost,0);
   const cf=totInc-totExp;
@@ -1377,23 +2124,25 @@ function renderPF(){
 
   /* Income */
   document.getElementById('inclist').innerHTML=p.income.length
-    ?p.income.map((inc,i)=>{const c=CM[inc.color]||CM.teal;return`<div class="li">
+    ?p.income.map((inc,i)=>{const c=CM[inc.color]||CM.teal;const mo=toMonthly(inc.amount,inc.freq);const lbl=freqLabel(inc.freq);return`<div class="li">
       <div class="ldot" style="background:${c.h}"></div>
       <span class="lname">${inc.name}</span>
       <span class="ltag">${inc.type}</span>
-      <span class="lamt" style="color:var(--teal)">$${inc.amount.toLocaleString()}</span>
+      <span style="font-size:9px;color:var(--t3);flex-shrink:0">$${inc.amount.toLocaleString()}${lbl}</span>
+      <span class="lamt" style="color:var(--teal)" title="Monthly equivalent">$${Math.round(mo).toLocaleString()}/mo</span>
       <button class="lact ledit" onclick="openForm('income',${i})" title="Edit">✎</button>
       <button class="lact ldel" onclick="del('income',${i})" title="Delete">×</button>
     </div>`;}).join('')
     :'<p class="empty">No income sources.</p>';
 
   /* Expenses */
-  const sorted=[...p.expenses].map((e,i)=>({...e,orig:i})).sort((a,b)=>b.amount-a.amount);
+  const sorted=[...p.expenses].map((e,i)=>({...e,orig:i})).sort((a,b)=>toMonthly(b.amount,b.freq)-toMonthly(a.amount,a.freq));
   document.getElementById('explist').innerHTML=p.expenses.length
-    ?sorted.map(exp=>{const cm=CATM[exp.cat]||CATM.other;return`<div class="li">
+    ?sorted.map(exp=>{const cm=CATM[exp.cat]||CATM.other;const mo=toMonthly(exp.amount,exp.freq);const lbl=freqLabel(exp.freq);return`<div class="li">
       <span class="ecbadge ${cm.cls}">${cm.label}</span>
       <span class="lname">${exp.name}</span>
-      <span class="lamt">$${exp.amount.toLocaleString()}</span>
+      <span style="font-size:9px;color:var(--t3);flex-shrink:0">$${exp.amount.toLocaleString()}${lbl}</span>
+      <span class="lamt" title="Monthly equivalent">$${Math.round(mo).toLocaleString()}/mo</span>
       <button class="lact ledit" onclick="openForm('expense',${exp.orig})" title="Edit">✎</button>
       <button class="lact ldel" onclick="del('expense',${exp.orig})" title="Delete">×</button>
     </div>`;}).join('')
@@ -1401,7 +2150,7 @@ function renderPF(){
 
   /* Expense chart */
   const catT={};
-  p.expenses.forEach(e=>{catT[e.cat]=(catT[e.cat]||0)+e.amount;});
+  p.expenses.forEach(e=>{catT[e.cat]=(catT[e.cat]||0)+toMonthly(e.amount,e.freq);});
   const ck=Object.keys(catT).sort((a,b)=>catT[b]-catT[a]);
   if(expCI){expCI.destroy();expCI=null;}
   if(p.expenses.length){
@@ -1428,6 +2177,457 @@ function renderPF(){
   if(p.investments.length){
     invCI=new Chart(document.getElementById('invC'),{type:'bar',data:{labels:p.investments.map(x=>x.ticker),datasets:[{label:'Value',data:p.investments.map(x=>x.value),backgroundColor:p.investments.map(x=>(CM[x.color]||CM.teal).h),borderRadius:3,borderSkipped:false},{label:'Cost',data:p.investments.map(x=>x.cost),backgroundColor:'rgba(0,0,0,.06)',borderRadius:3,borderSkipped:false}]},options:{responsive:true,maintainAspectRatio:false,plugins:{legend:{display:false},tooltip:{callbacks:{label:c=>' $'+c.parsed.y.toLocaleString()}}},scales:{x:{grid:{display:false},ticks:{font:{size:9},color:'#88877f'}},y:{grid:{color:'rgba(0,0,0,.04)',lineWidth:.5},ticks:{font:{size:9},color:'#88877f',callback:v=>'$'+(v>=1000?(v/1000).toFixed(0)+'k':v)},beginAtZero:true}}}});
   }
+
+  renderBVA();
+}
+
+/* ══ LEDGER (check-register style view) ═══════════════ */
+const LG_EXTRA={income:'Income',transfer:'Transfer'};
+function lgCatLabel(k){return (CATM[k]&&CATM[k].label)||LG_EXTRA[k]||'Other';}
+function lgCatKeys(){return [...Object.keys(CATM),...Object.keys(LG_EXTRA)];}
+function lgToday(){const d=new Date();return d.getFullYear()+'-'+String(d.getMonth()+1).padStart(2,'0')+'-'+String(d.getDate()).padStart(2,'0');}
+function lgData(){if(!D.ledger)D.ledger={opening:0,entries:[]};if(!Array.isArray(D.ledger.entries))D.ledger.entries=[];return D.ledger;}
+
+// Pure: chronological running balances. Returns rows (with .bal and .cbal) plus totals.
+function lgCompute(entries,opening){
+  const ordered=entries.map((e,i)=>({e,i})).sort((a,b)=>a.e.date<b.e.date?-1:a.e.date>b.e.date?1:a.i-b.i);
+  let bal=opening||0,cbal=opening||0;
+  const rows=ordered.map(({e,i})=>{
+    const net=(e.deposit||0)-(e.payment||0);
+    bal+=net;if(e.cleared)cbal+=net;
+    return Object.assign({},e,{i,bal,cbal});
+  });
+  return{rows,ending:bal,cleared:cbal};
+}
+
+let _pfView=localStorage.getItem('cc_pf_view')||'overview';
+function applyPFView(){
+  const ov=document.getElementById('pf-overview'),lg=document.getElementById('pf-ledger'),sum=document.getElementById('pfsum');
+  if(!ov||!lg)return;
+  ov.style.display=_pfView==='overview'?'':'none';
+  lg.style.display=_pfView==='ledger'?'':'none';
+  document.querySelectorAll('#pf-view-toggle button').forEach(b=>b.classList.toggle('on',b.dataset.v===_pfView));
+}
+function setPFView(v){
+  _pfView=v;
+  try{localStorage.setItem('cc_pf_view',v);}catch(e){}
+  applyPFView();
+  if(v==='ledger')renderLedger();
+  else renderPF();
+}
+
+let _lgEdit=-1;
+function lgFillSelects(){
+  const filt=document.getElementById('lg-cat'),inp=document.getElementById('lg-cat-in');
+  if(!filt||filt.options.length)return;
+  filt.innerHTML='<option value="">All categories</option>'+lgCatKeys().map(k=>`<option value="${k}">${lgCatLabel(k)}</option>`).join('');
+  inp.innerHTML=lgCatKeys().map(k=>`<option value="${k}">${lgCatLabel(k)}</option>`).join('');
+  document.getElementById('lg-date').value=lgToday();
+}
+
+function renderLedger(){
+  lgFillSelects();
+  const L=lgData();
+  const {rows,ending,cleared}=lgCompute(L.entries,L.opening);
+  const q=(document.getElementById('lg-search').value||'').trim().toLowerCase();
+  const cat=document.getElementById('lg-cat').value;
+  const range=document.getElementById('lg-range').value;
+  const sort=document.getElementById('lg-sort').value;
+  const now=new Date(),today=lgToday();
+  let from='';
+  if(range==='month')from=today.slice(0,8)+'01';
+  else if(range==='year')from=today.slice(0,4)+'-01-01';
+  else if(range==='30'){const d=new Date(now.getTime()-30*86400000);from=d.getFullYear()+'-'+String(d.getMonth()+1).padStart(2,'0')+'-'+String(d.getDate()).padStart(2,'0');}
+  let list=rows.filter(r=>(!cat||r.cat===cat)&&(!from||r.date>=from)&&(!q||((r.payee||'')+' '+(r.memo||'')+' '+(r.ref||'')).toLowerCase().includes(q)));
+  if(sort==='desc')list=list.slice().reverse();
+  const dep=list.reduce((s,r)=>s+(r.deposit||0),0);
+  const pay=list.reduce((s,r)=>s+(r.payment||0),0);
+  const fmt=n=>(n<0?'-':'')+money(n);
+  document.getElementById('lg-sum').innerHTML=`
+    <div class="lg-stat"><div class="l">Opening balance</div><input type="number" step="0.01" value="${L.opening||0}" onchange="lgSetOpening(this.value)" aria-label="Opening balance"></div>
+    <div class="lg-stat"><div class="l">Deposits</div><div class="v" style="color:var(--teal-d)">${money(dep)}</div></div>
+    <div class="lg-stat"><div class="l">Payments</div><div class="v" style="color:var(--coral)">${money(pay)}</div></div>
+    <div class="lg-stat"><div class="l">Ending balance</div><div class="v" style="color:${ending<0?'var(--coral)':'var(--t)'}">${fmt(ending)}</div></div>
+    <div class="lg-stat"><div class="l">Cleared balance</div><div class="v" style="color:${cleared<0?'var(--coral)':'var(--t)'}">${fmt(cleared)}</div></div>`;
+  const body=document.getElementById('lg-body');
+  if(!list.length){
+    body.innerHTML=`<tr><td colspan="10" class="lg-empty">${L.entries.length?'No entries match these filters.':'No entries yet — record one above, or import from your linked bank.'}</td></tr>`;
+    return;
+  }
+  body.innerHTML=list.map(r=>`<tr>
+    <td style="white-space:nowrap">${bankEsc(r.date)}</td>
+    <td>${bankEsc(r.ref||'')}</td>
+    <td>${bankEsc(r.payee||'')}</td>
+    <td><span class="lg-chip">${bankEsc(lgCatLabel(r.cat))}</span></td>
+    <td class="memo" title="${bankEsc(r.memo||'')}">${bankEsc(r.memo||'')}</td>
+    <td class="num pay">${r.payment?money(r.payment):''}</td>
+    <td class="num dep">${r.deposit?money(r.deposit):''}</td>
+    <td><input type="checkbox" ${r.cleared?'checked':''} onchange="lgToggleCleared(${r.i})" aria-label="Cleared"></td>
+    <td class="num ${r.bal<0?'neg':''}">${fmt(r.bal)}</td>
+    <td style="white-space:nowrap">
+      <button class="lact ledit" onclick="lgEditEntry(${r.i})" title="Edit">✎</button>
+      <button class="lact ldel" onclick="lgDelete(${r.i})" title="Delete">×</button>
+    </td></tr>`).join('');
+}
+
+function lgSetOpening(v){lgData().opening=parseFloat(v)||0;save();renderLedger();}
+function lgToggleCleared(i){const e=lgData().entries[i];if(!e)return;e.cleared=!e.cleared;save();renderLedger();}
+function lgShowErr(m){const e=document.getElementById('lg-err');e.textContent=m;e.style.display=m?'block':'none';}
+
+function lgRecord(){
+  const date=document.getElementById('lg-date').value;
+  const payee=document.getElementById('lg-payee').value.trim();
+  const pay=parseFloat(document.getElementById('lg-pay').value)||0;
+  const dep=parseFloat(document.getElementById('lg-dep').value)||0;
+  if(!date){lgShowErr('Pick a date');return;}
+  if(!payee){lgShowErr('Enter a payee or source');return;}
+  if(pay<=0&&dep<=0){lgShowErr('Enter a payment or a deposit amount');return;}
+  if(pay>0&&dep>0){lgShowErr('Enter either a payment or a deposit, not both');return;}
+  lgShowErr('');
+  const L=lgData();
+  const entry={date,ref:document.getElementById('lg-ref').value.trim(),payee,cat:document.getElementById('lg-cat-in').value,
+    memo:document.getElementById('lg-memo').value.trim(),payment:pay,deposit:dep,cleared:false};
+  if(_lgEdit>=0&&L.entries[_lgEdit]){
+    const old=L.entries[_lgEdit];
+    entry.cleared=!!old.cleared;if(old.src)entry.src=old.src;
+    L.entries[_lgEdit]=entry;
+  }else L.entries.push(entry);
+  save();
+  lgCancelEdit();
+  renderLedger();
+}
+function lgClearForm(){
+  ['lg-ref','lg-payee','lg-memo','lg-pay','lg-dep'].forEach(id=>document.getElementById(id).value='');
+  document.getElementById('lg-date').value=lgToday();
+}
+function lgEditEntry(i){
+  const e=lgData().entries[i];if(!e)return;
+  _lgEdit=i;
+  document.getElementById('lg-date').value=e.date;
+  document.getElementById('lg-ref').value=e.ref||'';
+  document.getElementById('lg-payee').value=e.payee||'';
+  document.getElementById('lg-cat-in').value=e.cat||'other';
+  document.getElementById('lg-memo').value=e.memo||'';
+  document.getElementById('lg-pay').value=e.payment||'';
+  document.getElementById('lg-dep').value=e.deposit||'';
+  document.getElementById('lg-entry-title').textContent='Editing entry';
+  document.getElementById('lg-rec-btn').textContent='Save';
+  document.getElementById('lg-cancel-btn').style.display='';
+  document.getElementById('lg-entry').scrollIntoView({block:'nearest',behavior:'smooth'});
+}
+function lgCancelEdit(){
+  _lgEdit=-1;lgClearForm();lgShowErr('');
+  document.getElementById('lg-entry-title').textContent='New entry';
+  document.getElementById('lg-rec-btn').textContent='Record';
+  document.getElementById('lg-cancel-btn').style.display='none';
+}
+function lgDelete(i){
+  if(!confirm('Delete this entry?'))return;
+  lgData().entries.splice(i,1);
+  if(_lgEdit===i)lgCancelEdit();else if(_lgEdit>i)_lgEdit--;
+  save();renderLedger();
+}
+
+const LG_GUESS=[
+  ['housing',/rent|mortgage|hoa|landlord|property/i],
+  ['food',/grocer|market|restaurant|cafe|coffee|pizza|burger|doordash|ubereats|grubhub|mcdonald|starbucks|diner|kitchen/i],
+  ['transport',/gas|fuel|shell|chevron|exxon|uber|lyft|parking|transit|toll|auto/i],
+  ['subs',/netflix|spotify|hulu|prime|subscription|icloud|google \*|adobe|apple\.com/i],
+  ['health',/pharm|cvs|walgreens|clinic|dental|doctor|gym|fitness|health/i],
+  ['clothes',/nike|apparel|zara|h&m|clothing|shoes/i],
+  ['entertain',/cinema|theater|theatre|steam|game|concert|ticket/i]
+];
+function lgGuessCat(desc,isDeposit){
+  if(isDeposit)return /transfer/i.test(desc)?'transfer':'income';
+  if(/transfer|payment thank/i.test(desc))return 'transfer';
+  for(const [k,re] of LG_GUESS)if(re.test(desc))return k;
+  return 'other';
+}
+async function importBankToLedger(){
+  const btn=document.getElementById('lg-import-btn'),st=document.getElementById('lg-status');
+  btn.disabled=true;st.textContent='Importing…';
+  try{
+    const r=await fetch('/api/simplefin/transactions',{headers:authHeaders(),signal:AbortSignal.timeout(20000)});
+    if(!r.ok)throw new Error('Could not load bank transactions');
+    const txns=await r.json();
+    if(!txns.length){st.textContent='No bank transactions found — link an account in Overview first.';return;}
+    const L=lgData();
+    const have=new Set(L.entries.map(e=>e.src).filter(Boolean));
+    let added=0;
+    txns.forEach(t=>{
+      if(t.pending)return;
+      const key=t.account_id+':'+t.id;
+      if(have.has(key))return;
+      const amt=Number(t.amount)||0;if(!amt)return;
+      const date=new Date(t.posted*1000);
+      const ds=date.getFullYear()+'-'+String(date.getMonth()+1).padStart(2,'0')+'-'+String(date.getDate()).padStart(2,'0');
+      L.entries.push({date:ds,ref:'',payee:t.description||'Bank transaction',cat:lgGuessCat(t.description||'',amt>0),
+        memo:t.account_name||'',payment:amt<0?-amt:0,deposit:amt>0?amt:0,cleared:true,src:key});
+      added++;
+    });
+    if(added){save();}
+    st.textContent=added?`Imported ${added} new transaction${added===1?'':'s'}`:'Already up to date';
+    renderLedger();
+  }catch(e){st.textContent='⚠ '+e.message;}
+  finally{btn.disabled=false;setTimeout(()=>{if(st.textContent&&!st.textContent.startsWith('⚠'))st.textContent='';},5000);}
+}
+
+/* ══ BUDGET VS ACTUAL ════════════════════════════════ */
+function renderBVA(){
+  const p=D.personal;
+  const budgets=p.budgets||{};
+  // Tally actual spending per category
+  const actual={};
+  p.expenses.forEach(e=>{actual[e.cat]=(actual[e.cat]||0)+e.amount;});
+  // All categories that have either a budget or spending
+  const cats=new Set([...Object.keys(budgets).filter(k=>budgets[k]>0),...Object.keys(actual)]);
+  const el=document.getElementById('bva-list');
+  if(!el)return;
+  if(cats.size===0){
+    el.innerHTML='<p class="empty" style="font-size:11px;color:var(--t3)">No budgets set. Click ⚙ Set budgets to get started.</p>';
+    return;
+  }
+  el.innerHTML=[...cats].map(cat=>{
+    const cm=CATM[cat]||CATM.other;
+    const bud=budgets[cat]||0;
+    const act=actual[cat]||0;
+    if(bud===0&&act===0)return'';
+    const pct=bud>0?Math.min(100,Math.round((act/bud)*100)):100;
+    const over=bud>0&&act>bud;
+    const warn=bud>0&&pct>=80&&pct<100;
+    const barColor=over?'var(--coral)':warn?'var(--amber)':'var(--teal)';
+    const diff=bud>0?bud-act:0;
+    const diffTxt=bud>0?(over?'-$'+(act-bud).toLocaleString()+' over':'+$'+diff.toLocaleString()+' left'):'';
+    return`<div>
+      <div style="display:flex;justify-content:space-between;align-items:baseline;margin-bottom:4px">
+        <span style="font-size:11px;font-weight:500">${cm.label}</span>
+        <div style="display:flex;gap:8px;align-items:center">
+          <span style="font-size:11px;color:var(--t2)">$${act.toLocaleString()}${bud>0?' / $'+bud.toLocaleString():''}</span>
+          ${bud>0?`<span style="font-size:10px;padding:1px 6px;border-radius:100px;background:${over?'var(--coral-l)':warn?'var(--amber-l)':'var(--teal-l)'};color:${over?'var(--coral)':warn?'var(--amber)':'var(--teal-d)'}">${diffTxt}</span>`:''}
+        </div>
+      </div>
+      ${bud>0?`<div style="height:5px;border-radius:3px;background:var(--bg3);overflow:hidden">
+        <div style="height:100%;width:${pct}%;background:${barColor};border-radius:3px;transition:width .4s"></div>
+      </div>`:''}
+    </div>`;
+  }).join('');
+}
+
+/* ══ BANK & CREDIT CARD DATA — SimpleFIN ═════════════ */
+function bankEsc(s){return String(s==null?'':s).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));}
+function money(n){return '$'+Math.abs(n).toLocaleString('en-US',{minimumFractionDigits:2,maximumFractionDigits:2});}
+function agoTxt(ms){
+  if(!ms)return 'never';
+  const m=Math.round((Date.now()-ms)/60000);
+  if(m<1)return 'just now';
+  if(m<60)return m+' min ago';
+  const h=Math.round(m/60);
+  return h<24?h+' hr ago':Math.round(h/24)+' d ago';
+}
+
+function openSimpleFinModal(){
+  document.getElementById('f-sf-token').value='';
+  const e=document.getElementById('sf-err');e.style.display='none';
+  const b=document.getElementById('sf-connect-btn');b.disabled=false;b.textContent='Connect';
+  openModal('sfin');
+}
+
+async function claimSimpleFin(){
+  const tok=document.getElementById('f-sf-token').value.trim();
+  const err=document.getElementById('sf-err');
+  const btn=document.getElementById('sf-connect-btn');
+  err.style.display='none';
+  if(!tok){err.textContent='Paste your Setup Token first';err.style.display='block';return;}
+  if(btn.disabled)return;
+  btn.disabled=true;btn.textContent='Connecting…';
+  let ok=false;
+  try{
+    const r=await fetch('/api/simplefin/claim',{method:'POST',headers:{...authHeaders(),'Content-Type':'application/json'},body:JSON.stringify({setup_token:tok})});
+    const d=await r.json().catch(()=>({}));
+    if(!r.ok)throw new Error(d.error||'Could not connect');
+    ok=true;
+    _txnsLoaded=false;
+    closeModal('sfin');
+    renderBankAccounts(d);
+  }catch(e){
+    err.textContent=e.name==='AbortError'?'Timed out — try again':e.message;
+    err.style.display='block';
+  }finally{
+    if(!ok){btn.disabled=false;btn.textContent='Connect';}
+  }
+}
+
+async function refreshBankAccounts(force){
+  const btn=document.getElementById('plaid-refresh-btn');
+  const statusEl=document.getElementById('plaid-status');
+  if(btn){btn.disabled=true;btn.textContent='↻ Loading…';}
+  if(statusEl)statusEl.textContent='';
+  try{
+    const r=await fetch('/api/simplefin/accounts'+(force?'?refresh=1':''),{headers:authHeaders(),signal:AbortSignal.timeout(40000)});
+    if(!r.ok)throw new Error('Failed to load accounts');
+    renderBankAccounts(await r.json());
+  }catch(e){
+    if(statusEl)statusEl.textContent='⚠ '+e.message;
+  }finally{
+    if(btn){btn.disabled=false;btn.textContent='↻ Refresh';}
+  }
+}
+
+function renderBankAccounts(data){
+  const el=document.getElementById('plaid-accounts-list');
+  const statusEl=document.getElementById('plaid-status');
+  const txnWrap=document.getElementById('plaid-txn-wrap');
+  if(!el)return;
+  if(!data||!data.linked){
+    el.innerHTML='<p class="empty" style="font-size:11px;text-align:center;padding:8px 0">No accounts linked yet — tap <strong>+ Link</strong> and paste a SimpleFIN Setup Token.</p>';
+    if(txnWrap)txnWrap.style.display='none';
+    if(statusEl)statusEl.textContent='';
+    return;
+  }
+  if(statusEl)statusEl.textContent=data.note?data.note:'Updated '+agoTxt(data.lastFetch);
+
+  let html='';
+  (data.errlist||[]).forEach(er=>{
+    html+=`<div style="padding:7px 10px;background:var(--amber-l);border-radius:var(--r);margin-bottom:6px;font-size:11px;color:var(--amber-d)">⚠ ${bankEsc(er.msg||er.code||'Bank reported a problem')}</div>`;
+  });
+
+  const groups={};
+  (data.accounts||[]).forEach(a=>{(groups[a.institution]=groups[a.institution]||[]).push(a);});
+  let assets=0,liab=0;
+  Object.keys(groups).forEach(inst=>{
+    html+=`<div style="margin-bottom:10px"><div style="font-size:11px;font-weight:600;color:var(--t2);margin-bottom:5px">${bankEsc(inst)}</div>`;
+    groups[inst].forEach(a=>{
+      const isL=a.kind==='liability';
+      const bal=isNaN(a.balance)?0:a.balance;
+      if(isL)liab+=Math.abs(bal);else assets+=bal;
+      const c=isL?{h:'var(--coral)',l:'var(--coral-l)',label:'Owed'}:{h:'var(--teal)',l:'var(--teal-l)',label:'Asset'};
+      html+=`<div style="display:flex;align-items:center;gap:8px;padding:6px 8px;border-radius:var(--r);background:var(--bg2);margin-bottom:3px">
+        <button onclick="setAcctKind('${bankEsc(a.id)}','${isL?'asset':'liability'}')" title="Tap to mark as ${isL?'asset':'liability'}" style="font-size:9px;padding:2px 6px;border:none;border-radius:100px;background:${c.l};color:${c.h};font-weight:600;flex-shrink:0;cursor:pointer;font-family:inherit">${c.label}</button>
+        <span style="flex:1;font-size:11px;color:var(--t);overflow:hidden;text-overflow:ellipsis;white-space:nowrap">${bankEsc(a.name)}</span>
+        <span style="font-size:12px;font-weight:500;color:${isL?'var(--coral)':bal<0?'var(--coral)':'var(--t)'}">${isL?'-':(bal<0?'-':'')}${money(bal)}</span>
+      </div>`;
+    });
+    html+='</div>';
+  });
+  const net=assets-liab;
+  html+=`<div style="margin-top:8px;padding:8px 10px;background:var(--bg2);border-radius:var(--r);display:flex;gap:16px;flex-wrap:wrap;align-items:center">
+    <div><div style="font-size:9px;color:var(--t3);text-transform:uppercase;letter-spacing:.06em">Assets</div><div style="font-size:13px;font-weight:500;color:var(--teal)">${money(assets)}</div></div>
+    <div><div style="font-size:9px;color:var(--t3);text-transform:uppercase;letter-spacing:.06em">Liabilities</div><div style="font-size:13px;font-weight:500;color:var(--coral)">${money(liab)}</div></div>
+    <div><div style="font-size:9px;color:var(--t3);text-transform:uppercase;letter-spacing:.06em">Net</div><div style="font-size:13px;font-weight:500;color:${net>=0?'var(--teal)':'var(--coral)'}">${net<0?'-':''}${money(net)}</div></div>
+    <button onclick="unlinkSimpleFin()" style="margin-left:auto;font-size:9px;padding:2px 8px;border:0.5px solid var(--bm);border-radius:4px;background:none;color:var(--t3);cursor:pointer;font-family:inherit">Unlink</button>
+  </div>
+  <p style="font-size:9px;color:var(--t3);margin-top:6px">Tap Asset/Owed to correct an account's type. Data comes from SimpleFIN and updates a few times a day.</p>`;
+  el.innerHTML=html;
+  if(txnWrap)txnWrap.style.display='';
+}
+
+async function setAcctKind(id,kind){
+  try{
+    await fetch('/api/simplefin/account-kind',{method:'POST',headers:{...authHeaders(),'Content-Type':'application/json'},body:JSON.stringify({account_id:id,kind})});
+    await refreshBankAccounts(false);
+  }catch(e){}
+}
+
+let _txnsLoaded=false;
+let _txnsShown=false;
+async function toggleTxns(){
+  const btn=document.getElementById('txn-toggle-btn');
+  const list=document.getElementById('plaid-txn-list');
+  if(!list||!btn)return;
+  _txnsShown=!_txnsShown;
+  btn.textContent=_txnsShown?'▼ Hide':'▶ Show';
+  list.style.display=_txnsShown?'':'none';
+  if(_txnsShown&&!_txnsLoaded){
+    list.innerHTML='<p style="font-size:11px;color:var(--t3);text-align:center;padding:10px">Loading transactions…</p>';
+    try{
+      const r=await fetch('/api/simplefin/transactions',{headers:authHeaders(),signal:AbortSignal.timeout(20000)});
+      if(!r.ok)throw new Error('Failed');
+      _txnsLoaded=true;
+      renderTransactions(await r.json(),list);
+    }catch(e){
+      list.innerHTML='<p style="font-size:11px;color:var(--coral);text-align:center;padding:10px">Could not load transactions: '+bankEsc(e.message)+'</p>';
+    }
+  }
+}
+function renderTransactions(txns,container){
+  if(!txns.length){container.innerHTML='<p class="empty" style="font-size:11px;text-align:center;padding:10px">No transactions yet.</p>';return;}
+  container.innerHTML=txns.map(t=>{
+    const out=t.amount<0; // SimpleFIN: negative = money out
+    const date=t.posted?new Date(t.posted*1000).toISOString().slice(0,10):'';
+    return`<div style="display:flex;align-items:center;gap:8px;padding:6px 0;border-bottom:0.5px solid var(--b)">
+      <span style="font-size:10px;color:var(--t3);flex-shrink:0;white-space:nowrap">${date}</span>
+      <span style="flex:1;font-size:11px;color:var(--t);overflow:hidden;text-overflow:ellipsis;white-space:nowrap" title="${bankEsc(t.description)}">${bankEsc(t.description)}</span>
+      ${t.pending?'<span style="font-size:9px;padding:1px 5px;background:var(--amber-l);border-radius:100px;color:var(--amber-d);flex-shrink:0">pending</span>':''}
+      <span style="font-size:11px;font-weight:500;color:${out?'var(--coral)':'var(--teal)'};flex-shrink:0;text-align:right">${out?'-':'+'} ${money(t.amount)}</span>
+    </div>`;
+  }).join('');
+}
+
+async function unlinkSimpleFin(){
+  if(!confirm('Unlink SimpleFIN? Cached balances and transactions will be removed from the NAS. You can re-link with a new Setup Token.'))return;
+  try{
+    const r=await fetch('/api/simplefin',{method:'DELETE',headers:authHeaders()});
+    if(!r.ok)throw new Error('Failed');
+    _txnsLoaded=false;_txnsShown=false;
+    const l=document.getElementById('plaid-txn-list');if(l){l.style.display='none';l.innerHTML='';}
+    const b=document.getElementById('txn-toggle-btn');if(b)b.textContent='▶ Show';
+    renderBankAccounts(null);
+  }catch(e){alert('Could not unlink: '+e.message);}
+}
+
+/* ══ STOCK / CRYPTO LIVE PRICES ══════════════════════ */
+async function refreshStockPrices(){
+  const btn=document.getElementById('stock-live-btn');
+  const invs=D.personal.investments;
+  if(!invs.length){return;}
+  const symbols=invs.map(x=>(x.ticker||'').trim()).filter(Boolean).join(',');
+  if(!symbols){return;}
+  if(btn){btn.disabled=true;btn.textContent='Loading…';}
+  try{
+    const r=await fetch('/api/stocks?symbols='+encodeURIComponent(symbols),{headers:authHeaders(),signal:AbortSignal.timeout(10000)});
+    if(!r.ok)throw new Error('Failed to fetch prices');
+    const prices=await r.json();
+    let updated=0;
+    invs.forEach((inv,i)=>{
+      const sym=(inv.ticker||'').trim().toUpperCase();
+      const q=prices[sym];
+      if(q&&q.price!=null){
+        const prevCost=inv.cost>0?inv.cost:inv.value||0;
+        // Keep cost basis, update current value
+        D.personal.investments[i].value=parseFloat((q.price*(inv.shares||1)).toFixed(2));
+        // If no shares entered, treat price as total value directly for single-unit assets
+        if(!inv.shares)D.personal.investments[i].value=q.price;
+        updated++;
+      }
+    });
+    save();
+    renderPF();
+    if(btn){btn.textContent='✓ Updated '+updated+'/'+(invs.length)+' · '+new Date().toLocaleTimeString([], {hour:'2-digit',minute:'2-digit'});}
+    setTimeout(()=>{if(btn){btn.disabled=false;btn.textContent='📡 Live prices';}},4000);
+  }catch(e){
+    alert('Live prices failed: '+e.message);
+    if(btn){btn.disabled=false;btn.textContent='📡 Live prices';}
+  }
+}
+
+function openBudgetModal(){
+  const budgets=D.personal.budgets||{};
+  const cats=['housing','food','clothes','transport','health','entertain','subs','other'];
+  document.getElementById('budget-fields').innerHTML=cats.map(cat=>{
+    const cm=CATM[cat]||CATM.other;
+    return`<div class="fld"><label>${cm.label}</label>
+      <input type="number" id="bud-${cat}" value="${budgets[cat]||0}" min="0" placeholder="0" style="font-size:16px">
+    </div>`;
+  }).join('');
+  openModal('budget');
+}
+
+function saveBudgets(){
+  const cats=['housing','food','clothes','transport','health','entertain','subs','other'];
+  const budgets={};
+  cats.forEach(c=>{budgets[c]=parseFloat(document.getElementById('bud-'+c)?.value)||0;});
+  D.personal.budgets=budgets;
+  save();closeModal('budget');renderBVA();
 }
 
 /* ══ PROJECT TRACKER RENDERS ═════════════════════════ */
@@ -1569,11 +2769,11 @@ function openForm(type,idx){
   }
   if(type==='income'){
     document.getElementById('mh-income').textContent=idx>=0?'Edit Income':'Add Income';
-    setV('f-iname',item?.name||'');setV('f-iamt',item?.amount||'');setV('f-itype',item?.type||'Salary');setV('f-icolor',item?.color||'teal');
+    setV('f-iname',item?.name||'');setV('f-iamt',item?.amount||'');setV('f-ifreq',item?.freq||'monthly');setV('f-itype',item?.type||'Salary');setV('f-icolor',item?.color||'teal');
   }
   if(type==='expense'){
     document.getElementById('mh-expense').textContent=idx>=0?'Edit Expense':'Add Expense';
-    setV('f-ename',item?.name||'');setV('f-eamt',item?.amount||'');setV('f-ecat',item?.cat||'food');
+    setV('f-ename',item?.name||'');setV('f-eamt',item?.amount||'');setV('f-efreq',item?.freq||'monthly');setV('f-ecat',item?.cat||'food');
   }
   if(type==='investment'){
     document.getElementById('mh-investment').textContent=idx>=0?'Edit Investment':'Add Investment';
@@ -1679,12 +2879,12 @@ function saveForm(type){
   }
   if(type==='income'){
     const name=getV('f-iname').trim();if(!name)return;
-    obj={name,amount:parseFloat(getV('f-iamt'))||0,type:getV('f-itype'),color:getV('f-icolor')};
+    obj={name,amount:parseFloat(getV('f-iamt'))||0,freq:getV('f-ifreq')||'monthly',type:getV('f-itype'),color:getV('f-icolor')};
     upsert(D.personal.income,idx,obj);save();closeModal(type);if(activeTab==='pf')renderPF();return;
   }
   if(type==='expense'){
     const name=getV('f-ename').trim();if(!name)return;
-    obj={name,amount:parseFloat(getV('f-eamt'))||0,cat:getV('f-ecat')};
+    obj={name,amount:parseFloat(getV('f-eamt'))||0,freq:getV('f-efreq')||'monthly',cat:getV('f-ecat')};
     upsert(D.personal.expenses,idx,obj);save();closeModal(type);if(activeTab==='pf')renderPF();return;
   }
   if(type==='investment'){
@@ -2088,6 +3288,7 @@ function initApp(){
   loadDaily();
   renderMetrics();renderMRRChart();renderFinance();renderDProjects();renderHabits();updateSbar();
   updateSvcPills();
+  if(_projView==='debt'){renderDebtChart();renderDebtTips();}
   startSvcPolling();
   // Then sync from server
   setSyncStatus('syncing');
@@ -2097,6 +3298,8 @@ function initApp(){
       localStorage.setItem('cc_v4',JSON.stringify(D));
       renderAll();
     } else { setSyncStatus('none'); }
+    // Start background poll after first load
+    if(_session) startBgPoll();
   });
 }
 
