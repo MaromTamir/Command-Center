@@ -20,6 +20,7 @@
 <link rel="apple-touch-icon" sizes="512x512" href="icon-512.png">
 <link rel="icon" type="image/png" sizes="192x192" href="icon-192.png">
 <link rel="icon" type="image/png" sizes="512x512" href="icon-512.png">
+<script src="https://cdn.plaid.com/link/v2/stable/link-initialize.js"></script>
 <script src="https://cdn.jsdelivr.net/npm/chart.js@4.5.0/dist/chart.umd.js" integrity="sha384-iU8HYtnGQ8Cy4zl7gbNMOhsDTTKX02BTXptVP/vqAWIaTfM7isw76iyZCsjL2eVi" crossorigin="anonymous"></script>
 <style>
 *,*::before,*::after{box-sizing:border-box;margin:0;padding:0}
@@ -415,6 +416,28 @@ canvas{max-width:100%}
   .lg-entry{grid-template-columns:1fr 1fr}
   .lg-entry .lg-btns{grid-column:1/-1}
 }
+/* SUBSCRIPTIONS */
+.tbadge{display:none;align-items:center;justify-content:center;min-width:15px;height:15px;padding:0 4px;margin-left:5px;border-radius:100px;background:var(--coral);color:#fff;font-size:9px;font-weight:600;vertical-align:middle;line-height:1}
+.subs-alert{display:none;align-items:center;gap:8px;padding:9px 14px;margin-bottom:8px;border-radius:var(--rl);background:var(--amber-l);color:var(--amber-d);font-size:12px;cursor:pointer;border:0.5px solid rgba(186,117,23,.25)}
+.subs-alert b{margin-left:auto;font-size:11px}
+.sb-sum{display:grid;grid-template-columns:repeat(4,1fr);gap:8px;margin-bottom:8px}
+.sb-card{display:flex;gap:10px;align-items:center;flex-wrap:wrap;padding:10px 12px;border:0.5px solid var(--b);border-radius:var(--r);background:var(--bg2);margin-bottom:6px}
+.sb-card .t{flex:1;min-width:190px}
+.sb-card .n{font-size:12px;font-weight:500}
+.sb-card .d{font-size:11px;color:var(--t3);margin-top:1px}
+.sb-acts{display:flex;gap:5px;flex-wrap:wrap}
+.sb-b{font:inherit;font-size:11px;padding:4px 10px;border-radius:6px;border:0.5px solid var(--bm);background:var(--bg);cursor:pointer;color:var(--t)}
+.sb-b:hover{background:var(--bg3)}
+.sb-b.keep{background:var(--teal-l);color:var(--teal-d);border-color:transparent}
+.sb-b.cancel{background:var(--coral-l);color:var(--coral);border-color:transparent}
+.sb-chip{font-size:9px;padding:2px 7px;border-radius:100px;white-space:nowrap;background:var(--bg3);color:var(--t2)}
+.sb-chip.act{background:var(--teal-l);color:var(--teal-d)}.sb-chip.keep{background:var(--blue-l);color:var(--blue-d)}
+.sb-chip.warn{background:var(--amber-l);color:var(--amber-d)}.sb-chip.bad{background:var(--coral-l);color:var(--coral)}
+.sb-bar{height:5px;border-radius:3px;background:var(--bg3);overflow:hidden;margin-top:3px}
+.sb-bar>div{height:100%;background:var(--teal);border-radius:3px}
+.sb-set{display:grid;grid-template-columns:1fr 1fr;gap:6px 14px;font-size:12px}
+.sb-set label{display:flex;align-items:center;gap:6px;cursor:pointer}
+@media(max-width:700px){.sb-sum{grid-template-columns:1fr 1fr}}
 </style>
 </head>
 <body>
@@ -474,7 +497,7 @@ canvas{max-width:100%}
 <!-- TABS -->
 <div class="tabs">
   <button class="tab on"  onclick="switchTab('dash')">Dashboard</button>
-  <button class="tab"     onclick="switchTab('pf')">Personal Finance</button>
+  <button class="tab"     onclick="switchTab('pf')">Personal Finance<span class="tbadge" id="pf-tab-badge"></span></button>
   <button class="tab"     onclick="switchTab('tracker')">Project Tracker</button>
   <button class="tab"     onclick="switchTab('nut')">Nutrition</button>
   <button class="tab"     onclick="switchTab('gas')">Gas Tracker</button>
@@ -579,6 +602,50 @@ canvas{max-width:100%}
   <div class="pfv" id="pf-view-toggle">
     <button data-v="overview" class="on" onclick="setPFView('overview')">Overview</button>
     <button data-v="ledger" onclick="setPFView('ledger')">Ledger</button>
+    <button data-v="subs" onclick="setPFView('subs')">Subscriptions<span class="tbadge" id="subs-badge"></span></button>
+  </div>
+
+  <div class="subs-alert" id="subs-alert" onclick="setPFView('subs')"><span></span><b>Review →</b></div>
+
+  <!-- ══ SUBSCRIPTIONS VIEW ══ -->
+  <div id="pf-subs" style="display:none">
+    <div class="sb-sum" id="sb-sum"></div>
+    <div class="panel" id="sb-attn" style="margin-bottom:8px;display:none">
+      <div class="ph"><span class="ptitle">Needs your attention</span></div>
+      <div id="sb-attn-list"></div>
+    </div>
+    <div class="panel" style="padding:0;overflow:hidden;margin-bottom:8px">
+      <div class="lg-bar">
+        <span class="ptitle" style="margin-right:auto">All subscriptions</span>
+        <span id="sb-status" style="font-size:10px;color:var(--t3)"></span>
+        <button class="pact" id="sb-refresh-btn" onclick="syncSubscriptions(true)">↻ Check bank data</button>
+        <button class="pact" onclick="openSubForm('')">+ Add</button>
+      </div>
+      <div class="lg-wrap">
+        <table class="lg-table" style="min-width:680px">
+          <thead><tr><th>Name</th><th>Category</th><th class="num">Price</th><th class="num">Per month</th><th>Next bill</th><th>Status</th><th></th></tr></thead>
+          <tbody id="sb-body"></tbody>
+        </table>
+      </div>
+    </div>
+    <div class="g2" style="margin-bottom:8px">
+      <div class="panel">
+        <div class="ph"><span class="ptitle">Price changes</span><span id="sb-inc-total" style="font-size:11px"></span></div>
+        <div id="sb-changes"></div>
+      </div>
+      <div class="panel">
+        <div class="ph"><span class="ptitle">Spend by category</span></div>
+        <div id="sb-cats"></div>
+      </div>
+    </div>
+    <div class="panel" style="margin-bottom:8px" id="sb-other-panel">
+      <div class="ph"><span class="ptitle">Other recurring charges found</span></div>
+      <div id="sb-other"></div>
+    </div>
+    <div class="panel">
+      <div class="ph"><span class="ptitle">Review settings</span></div>
+      <div id="sb-settings"></div>
+    </div>
   </div>
 
   <div id="pf-overview">
@@ -590,12 +657,12 @@ canvas{max-width:100%}
       <span class="ptitle">🏦 Connected Accounts</span>
       <div style="display:flex;gap:6px;align-items:center">
         <span id="plaid-status" style="font-size:10px;color:var(--t3)"></span>
-        <button class="pact" id="plaid-refresh-btn" onclick="refreshBankAccounts(true)">↻ Refresh</button>
-        <button class="pact" onclick="openSimpleFinModal()">+ Link</button>
+        <button class="pact" id="plaid-refresh-btn" onclick="refreshPlaidAccounts()">↻ Refresh</button>
+        <button class="pact" onclick="linkPlaidAccount()">+ Link</button>
       </div>
     </div>
     <div id="plaid-accounts-list">
-      <p class="empty" style="font-size:11px;text-align:center;padding:8px 0">No accounts linked yet — tap <strong>+ Link</strong> and paste a SimpleFIN Setup Token.</p>
+      <p class="empty" style="font-size:11px;text-align:center;padding:8px 0">No accounts linked yet — tap <strong>+ Link</strong> to connect your bank or credit card.</p>
     </div>
     <!-- Recent Transactions -->
     <div id="plaid-txn-wrap" style="display:none;margin-top:12px;border-top:0.5px solid var(--b);padding-top:10px">
@@ -980,22 +1047,27 @@ canvas{max-width:100%}
   </div>
 </div>
 
-<!-- SIMPLEFIN MODAL -->
-<div class="ov" id="ov-sfin" onclick="bgClose(event,'sfin')">
+<!-- SUBSCRIPTION MODAL -->
+<div class="ov" id="ov-sub" onclick="bgClose(event,'sub')">
   <div class="modal" style="--modal-w:440px">
-    <h3>Link bank accounts</h3>
-    <p style="font-size:11px;color:var(--t3);margin-bottom:10px;line-height:1.6">
-      1. Sign in at <a href="https://bridge.simplefin.org" target="_blank" rel="noopener" style="color:var(--teal)">bridge.simplefin.org</a> and connect your banks.<br>
-      2. Generate a <strong>Setup Token</strong> and paste it below.<br>
-      Testing? Use the demo token on the <a href="https://beta-bridge.simplefin.org/info/developers" target="_blank" rel="noopener" style="color:var(--teal)">SimpleFIN developer page</a> (each token works once).
-    </p>
-    <div class="fld"><label>Setup Token</label>
-      <textarea id="f-sf-token" rows="3" placeholder="Paste Setup Token" style="font-size:12px;font-family:monospace;width:100%;resize:vertical" autocomplete="off" autocapitalize="off" spellcheck="false"></textarea>
+    <h3 id="sub-modal-title">Add subscription</h3>
+    <input type="hidden" id="f-sub-id">
+    <div class="fld" style="margin-bottom:10px"><label>Name</label><input type="text" id="f-sub-name" placeholder="Netflix"></div>
+    <div class="g2" style="gap:10px;margin-bottom:10px">
+      <div class="fld"><label>Category</label><select id="f-sub-cat"></select></div>
+      <div class="fld"><label>Billing</label>
+        <select id="f-sub-iv"><option value="monthly">Monthly</option><option value="yearly">Yearly</option><option value="quarterly">Quarterly</option><option value="biweekly">Every 2 weeks</option><option value="weekly">Weekly</option></select></div>
     </div>
-    <div id="sf-err" style="display:none;font-size:11px;color:var(--coral);margin-top:6px"></div>
-    <div class="fr" style="margin-top:14px">
-      <button class="btn" id="sf-connect-btn" onclick="claimSimpleFin()">Connect</button>
-      <button class="btn sec" onclick="closeModal('sfin')">Cancel</button>
+    <div class="g2" style="gap:10px;margin-bottom:10px">
+      <div class="fld"><label>Price ($)</label><input type="number" id="f-sub-amt" step="0.01" min="0" placeholder="15.49"></div>
+      <div class="fld"><label>Next bill date</label><input type="date" id="f-sub-next"></div>
+    </div>
+    <div class="fld" id="f-sub-status-wrap" style="margin-bottom:10px;display:none"><label>Status</label>
+      <select id="f-sub-status"><option value="active">Active</option><option value="keep">Keeping</option><option value="cancel">Cancel pending</option><option value="cancelled">Cancelled</option></select></div>
+    <div id="sub-err" style="display:none;font-size:11px;color:var(--coral);margin-bottom:8px"></div>
+    <div class="fr">
+      <button class="btn" onclick="saveSubForm()">Save</button>
+      <button class="btn sec" onclick="closeModal('sub')">Cancel</button>
     </div>
   </div>
 </div>
@@ -1267,6 +1339,7 @@ const DEFS={
      status:'unknown',responseTime:null,lastChecked:null,uptimeStart:null,errors:[]}
   ],
   ledger:{opening:0,entries:[]},
+  subs:{settings:{enabled:true,askCats:['streaming','music','software','news','fitness','gaming','other'],minAmount:0,reviewDays:90},items:[]},
   debts:[
     {name:'Credit Card',balance:5000,rate:19.99,monthly:300,color:'coral'},
     {name:'Car Loan',balance:12000,rate:6.5,monthly:350,color:'blue'}
@@ -1484,6 +1557,7 @@ function migrate(p){
   if(!p.personal.budgets) p.personal.budgets={housing:0,food:0,clothes:0,transport:0,health:0,entertain:0,subs:0,other:0};
   if(!p.debts) p.debts=JSON.parse(JSON.stringify(DEFS.debts));
   if(!p.ledger) p.ledger={opening:0,entries:[]};
+  if(!p.subs) p.subs=JSON.parse(JSON.stringify(DEFS.subs));
   // v4→v5: rename old 'cloud-continuum' (NAS+PC combined) → 'cc-nas', add 'cc-pc'
   const oldCC=p.services.find(s=>s.id==='cloud-continuum');
   if(oldCC){ oldCC.id='cc-nas'; oldCC.name='Cloud-Continuum (NAS)'; oldCC.desc='UGREEN NAS'; }
@@ -1538,6 +1612,7 @@ function renderAll(){
   renderMetrics();renderMRRChart();renderFinance();renderDProjects();renderHabits();updateSbar();
   updateSvcPills();
   if(_projView==='debt'){renderDebtChart();renderDebtTips();}
+  updateSubsBadge();
   if(activeTab==='pf')renderPF();
   if(activeTab==='tracker')renderTracker();
   if(activeTab==='nut')renderNut();
@@ -1630,7 +1705,7 @@ function switchTab(t){
     if(on) b.scrollIntoView({inline:'nearest',block:'nearest',behavior:'smooth'});
   });
   document.querySelectorAll('.pane').forEach((p,i)=>p.classList.toggle('on',TABS[i]===t));
-  if(t==='pf'){renderPF();refreshBankAccounts(false);}
+  if(t==='pf'){renderPF();refreshPlaidAccounts();syncSubscriptions(false);}
   if(t==='tracker')renderTracker();
   if(t==='nut')renderNut();
   if(t==='gas')renderGas();
@@ -2109,6 +2184,7 @@ let expCI=null,invCI=null;
 function renderPF(){
   applyPFView();
   if(_pfView==='ledger'){renderLedger();return;}
+  if(_pfView==='subs'){renderSubs();return;}
   const p=D.personal;
   const totInc=p.income.reduce((s,x)=>s+toMonthly(x.amount,x.freq),0);
   const totExp=p.expenses.reduce((s,x)=>s+toMonthly(x.amount,x.freq),0);
@@ -2181,6 +2257,264 @@ function renderPF(){
   renderBVA();
 }
 
+/* ══ SUBSCRIPTIONS ═══════════════════════════════════ */
+const SUB_CATS={streaming:'Streaming',music:'Music & audio',software:'Software & cloud',news:'News & reading',fitness:'Fitness & wellness',gaming:'Gaming',other:'Other'};
+const SUB_PER_YEAR={weekly:52,biweekly:26,monthly:12,quarterly:4,yearly:1};
+const SUB_IV_LABEL={weekly:'wk',biweekly:'2 wk',monthly:'mo',quarterly:'qtr',yearly:'yr'};
+let _recSeries=[],_subsLastSync=0;
+
+function subsData(){
+  if(!D.subs)D.subs={settings:{},items:[]};
+  const S=D.subs;
+  S.settings=Object.assign({enabled:true,askCats:Object.keys(SUB_CATS),minAmount:0,reviewDays:90},S.settings||{});
+  if(!Array.isArray(S.items))S.items=[];
+  return S;
+}
+function subMonthly(it){return (it.amount||0)*(SUB_PER_YEAR[it.interval]||12)/12;}
+function subDays(a,b){return Math.round((new Date(b+'T00:00:00')-new Date(a+'T00:00:00'))/86400000);}
+function subAddDays(ds,n){const d=new Date(ds+'T00:00:00');d.setDate(d.getDate()+n);return d.getFullYear()+'-'+String(d.getMonth()+1).padStart(2,'0')+'-'+String(d.getDate()).padStart(2,'0');}
+function subDate(ds){return ds?new Date(ds+'T00:00:00').toLocaleDateString(undefined,{month:'short',day:'numeric',year:'numeric'}):'—';}
+function subCounted(it){return (it.status==='active'||it.status==='keep')&&!it.lapsed;}
+function subPrice(it){return money(it.amount||0)+'/'+(SUB_IV_LABEL[it.interval]||'mo');}
+
+// What needs the user's attention right now
+function subsPending(){
+  const S=subsData(),st=S.settings,today=lgToday();
+  const out={reviews:[],increases:[],stillCharged:[]};
+  S.items.forEach(it=>{
+    if(it.status==='ignored')return;
+    if(it.status==='cancel'&&it.cancelOn&&it.lastCharge&&!it.cancelAck&&subDays(it.cancelOn,it.lastCharge)>=3)out.stillCharged.push(it);
+    if(it.status==='cancel'||it.status==='cancelled')return;
+    if(!st.enabled||it.never||!st.askCats.includes(it.category)||(it.amount||0)<(st.minAmount||0))return;
+    if(it.increase&&it.increase.date!==it.incAck&&subDays(it.increase.date,today)<=180)out.increases.push(it);
+    else if(!it.lapsed&&(!it.snoozeUntil||it.snoozeUntil<=today)&&(!it.lastReviewed||subDays(it.lastReviewed,today)>=st.reviewDays))out.reviews.push(it);
+  });
+  return out;
+}
+
+function updateSubsBadge(){
+  const p=subsPending();
+  const n=p.reviews.length+p.increases.length+p.stillCharged.length;
+  ['subs-badge','pf-tab-badge'].forEach(id=>{const e=document.getElementById(id);if(e){e.textContent=n||'';e.style.display=n?'inline-flex':'none';}});
+  const a=document.getElementById('subs-alert');
+  if(a){
+    const parts=[];
+    if(p.stillCharged.length)parts.push(p.stillCharged.length+' still charged after cancelling');
+    if(p.increases.length)parts.push(p.increases.length+' price increase'+(p.increases.length>1?'s':''));
+    if(p.reviews.length)parts.push(p.reviews.length+' to review');
+    a.querySelector('span').textContent='🔔 Subscriptions: '+parts.join(' · ');
+    a.style.display=(n&&_pfView!=='subs')?'flex':'none';
+  }
+}
+
+/* ── Bank sync: merge detected series into the user's subscription list ── */
+function subsMerge(series){
+  const S=subsData();let changed=false;
+  const byId=new Map(S.items.map(i=>[i.id,i]));
+  series.forEach(x=>{
+    if(x.kind!=='subscription')return;
+    const it=byId.get(x.id);
+    if(!it){
+      S.items.push({id:x.id,name:x.name,category:x.subCategory||'other',amount:x.amount,interval:x.interval,nextDate:x.nextDate,lastCharge:x.lastDate,firstSeen:x.firstDate,source:'detected',status:'active',never:false,lastReviewed:null,snoozeUntil:null,cancelOn:null,priceHistory:x.priceHistory||[],increase:x.increase||null,incAck:null,lapsed:!x.active,isNew:true});
+      changed=true;return;
+    }
+    const sig=()=>JSON.stringify([it.amount,it.interval,it.nextDate,it.lastCharge,it.increase,it.lapsed,it.priceHistory]);
+    const before=sig();
+    it.amount=x.amount;it.interval=x.interval;it.nextDate=x.nextDate;it.lastCharge=x.lastDate;
+    it.priceHistory=x.priceHistory||[];it.increase=x.increase||null;it.lapsed=!x.active;
+    if(!it.firstSeen)it.firstSeen=x.firstDate;
+    if(sig()!==before)changed=true;
+  });
+  return changed;
+}
+
+async function syncSubscriptions(force){
+  if(!force&&Date.now()-_subsLastSync<30*60*1000)return;
+  _subsLastSync=Date.now();
+  const st=document.getElementById('sb-status'),btn=document.getElementById('sb-refresh-btn');
+  if(btn)btn.disabled=true;
+  if(st)st.textContent='Checking bank data…';
+  try{
+    const r=await fetch('/api/recurring'+(force?'?refresh=1':''),{headers:authHeaders(),signal:AbortSignal.timeout(90000)});
+    if(!r.ok)throw new Error(r.status===503?'Plaid is not configured':'Could not load bank data');
+    const d=await r.json();
+    _recSeries=d.series||[];
+    if(subsMerge(_recSeries))save();
+    if(st)st.textContent=d.note||(d.lastRun?'Bank data checked '+agoTxt(d.lastRun):'');
+  }catch(e){
+    if(st)st.textContent='⚠ '+e.message;
+    _subsLastSync=0;
+  }finally{
+    if(btn)btn.disabled=false;
+    renderSubs();updateSubsBadge();
+  }
+}
+
+/* ── Actions ── */
+function subFind(id){return subsData().items.find(i=>i.id===id);}
+function subCommit(){save();renderSubs();updateSubsBadge();}
+function subKeep(id){const it=subFind(id);if(!it)return;it.status='keep';it.lastReviewed=lgToday();it.isNew=false;if(it.increase)it.incAck=it.increase.date;subCommit();}
+function subCancel(id){
+  const it=subFind(id);if(!it)return;
+  if(!confirm('Mark "'+it.name+'" as cancelled?\n\nThis only tracks your decision — you still need to cancel with the provider. I\'ll warn you if a charge still shows up afterwards.'))return;
+  it.status='cancel';it.cancelOn=lgToday();it.isNew=false;it.cancelAck=false;subCommit();
+}
+function subSnooze(id){const it=subFind(id);if(!it)return;it.snoozeUntil=subAddDays(lgToday(),30);it.isNew=false;subCommit();}
+function subNever(id){const it=subFind(id);if(!it)return;it.never=true;it.isNew=false;subCommit();}
+function subAckIncrease(id){const it=subFind(id);if(!it||!it.increase)return;it.incAck=it.increase.date;subCommit();}
+function subMarkCancelled(id){const it=subFind(id);if(!it)return;it.status='cancelled';subCommit();}
+function subStillOk(id){const it=subFind(id);if(!it)return;it.cancelAck=true;subCommit();}
+function subReactivate(id){const it=subFind(id);if(!it)return;it.status='active';it.cancelOn=null;it.cancelAck=false;subCommit();}
+function subRemove(id){
+  const S=subsData(),it=subFind(id);if(!it)return;
+  if(it.source==='manual'){if(!confirm('Delete "'+it.name+'"?'))return;S.items=S.items.filter(i=>i.id!==id);}
+  else{if(!confirm('Hide "'+it.name+'"? It was detected from your bank, so it will stay hidden instead of reappearing.'))return;it.status='ignored';}
+  subCommit();
+}
+function subTrack(id){
+  const x=_recSeries.find(s=>s.id===id);if(!x)return;
+  const S=subsData();
+  if(S.items.find(i=>i.id===x.id)){subReactivate(x.id);return;}
+  S.items.push({id:x.id,name:x.name,category:'other',amount:x.amount,interval:x.interval,nextDate:x.nextDate,lastCharge:x.lastDate,firstSeen:x.firstDate,source:'detected',status:'active',never:false,lastReviewed:null,snoozeUntil:null,cancelOn:null,priceHistory:x.priceHistory||[],increase:x.increase||null,incAck:null,lapsed:!x.active,isNew:false});
+  subCommit();
+}
+function subSetting(k,v){const S=subsData();S.settings[k]=v;save();renderSubs();updateSubsBadge();}
+function subSetCat(cat,on){
+  const S=subsData(),a=new Set(S.settings.askCats);
+  if(on)a.add(cat);else a.delete(cat);
+  S.settings.askCats=[...a];save();renderSubs();updateSubsBadge();
+}
+
+/* ── Add / edit modal ── */
+function openSubForm(id){
+  const it=id?subFind(id):null;
+  document.getElementById('f-sub-cat').innerHTML=Object.keys(SUB_CATS).map(k=>`<option value="${k}">${SUB_CATS[k]}</option>`).join('');
+  document.getElementById('sub-modal-title').textContent=it?'Edit subscription':'Add subscription';
+  document.getElementById('f-sub-id').value=it?it.id:'';
+  document.getElementById('f-sub-name').value=it?it.name:'';
+  document.getElementById('f-sub-cat').value=it?it.category:'other';
+  document.getElementById('f-sub-iv').value=it?it.interval:'monthly';
+  document.getElementById('f-sub-amt').value=it?it.amount:'';
+  document.getElementById('f-sub-next').value=it&&it.nextDate?it.nextDate:'';
+  document.getElementById('f-sub-status-wrap').style.display=it?'':'none';
+  document.getElementById('f-sub-status').value=it&&['active','keep','cancel','cancelled'].includes(it.status)?it.status:'active';
+  document.getElementById('sub-err').style.display='none';
+  openModal('sub');
+}
+function saveSubForm(){
+  const err=document.getElementById('sub-err');
+  const name=document.getElementById('f-sub-name').value.trim();
+  const amount=parseFloat(document.getElementById('f-sub-amt').value);
+  if(!name){err.textContent='Enter a name';err.style.display='block';return;}
+  if(!(amount>=0)){err.textContent='Enter a price';err.style.display='block';return;}
+  const S=subsData(),id=document.getElementById('f-sub-id').value;
+  const f={name,category:document.getElementById('f-sub-cat').value,interval:document.getElementById('f-sub-iv').value,amount,nextDate:document.getElementById('f-sub-next').value||null};
+  if(id){
+    const it=subFind(id);
+    if(it.source==='manual'&&it.amount!==amount){
+      if(!it.priceHistory||!it.priceHistory.length)it.priceHistory=[{date:it.firstSeen||lgToday(),amount:it.amount}];
+      it.priceHistory.push({date:lgToday(),amount});
+      if(amount>it.amount)it.increase={from:it.amount,to:amount,pct:(amount/it.amount-1)*100,date:lgToday()};
+    }
+    const ns=document.getElementById('f-sub-status').value;
+    if(ns!==it.status){it.status=ns;if(ns==='cancel'){it.cancelOn=lgToday();it.cancelAck=false;}}
+    Object.assign(it,f);
+  }else{
+    S.items.push(Object.assign({id:'m-'+Date.now().toString(36),source:'manual',status:'active',never:false,lastReviewed:null,snoozeUntil:null,cancelOn:null,priceHistory:[{date:lgToday(),amount}],increase:null,incAck:null,lapsed:false,firstSeen:lgToday()},f));
+  }
+  closeModal('sub');subCommit();
+}
+
+/* ── Rendering ── */
+function subStatusChip(it){
+  if(it.lapsed&&(it.status==='active'||it.status==='keep'))return '<span class="sb-chip">No recent charge</span>';
+  return {active:'<span class="sb-chip act">Active</span>',keep:'<span class="sb-chip keep">Keeping</span>',cancel:'<span class="sb-chip warn">Cancel pending</span>',cancelled:'<span class="sb-chip">Cancelled</span>'}[it.status]||'';
+}
+function renderSubs(){
+  const S=subsData(),today=lgToday();
+  const items=S.items.filter(i=>i.status!=='ignored');
+  const counted=items.filter(subCounted);
+  const mo=counted.reduce((s,i)=>s+subMonthly(i),0);
+  const saved=items.filter(i=>i.status==='cancel'||i.status==='cancelled').reduce((s,i)=>s+subMonthly(i)*12,0);
+  document.getElementById('sb-sum').innerHTML=`
+    <div class="lg-stat"><div class="l">Per month</div><div class="v">${money(mo)}</div></div>
+    <div class="lg-stat"><div class="l">Per year</div><div class="v">${money(mo*12)}</div></div>
+    <div class="lg-stat"><div class="l">Active subscriptions</div><div class="v">${counted.length}</div></div>
+    <div class="lg-stat"><div class="l">Saved by cancelling</div><div class="v" style="color:var(--teal-d)">${money(saved)}<span style="font-size:10px;color:var(--t3)">/yr</span></div></div>`;
+
+  /* attention */
+  const p=subsPending();
+  const attn=document.getElementById('sb-attn');
+  const cards=[];
+  p.stillCharged.forEach(it=>cards.push(`<div class="sb-card" style="background:var(--coral-l)"><div class="t"><div class="n">⚠ ${bankEsc(it.name)} charged again after you cancelled</div><div class="d">Last charge ${subDate(it.lastCharge)} · you marked it cancelled ${subDate(it.cancelOn)}. Check that the cancellation went through.</div></div>
+    <div class="sb-acts"><button class="sb-b" onclick="subStillOk('${bankEsc(it.id)}')">Dismiss</button><button class="sb-b" onclick="subKeep('${bankEsc(it.id)}')">Keep it after all</button></div></div>`));
+  p.increases.forEach(it=>cards.push(`<div class="sb-card"><div class="t"><div class="n">${bankEsc(it.name)} went up ${it.increase.pct.toFixed(0)}%</div><div class="d">${money(it.increase.from)} → ${money(it.increase.to)} on ${subDate(it.increase.date)} · about ${money((it.increase.to-it.increase.from)*(SUB_PER_YEAR[it.interval]||12))} more per year</div></div>
+    <div class="sb-acts"><button class="sb-b keep" onclick="subKeep('${bankEsc(it.id)}')">Keep</button><button class="sb-b cancel" onclick="subCancel('${bankEsc(it.id)}')">Cancel it</button><button class="sb-b" onclick="subAckIncrease('${bankEsc(it.id)}')">Dismiss</button></div></div>`));
+  p.reviews.forEach(it=>cards.push(`<div class="sb-card"><div class="t"><div class="n">${it.isNew?'<span class="sb-chip warn" style="margin-right:6px">New</span>':''}${bankEsc(it.name)} · ${subPrice(it)}</div><div class="d">${bankEsc(SUB_CATS[it.category]||'Other')}${it.firstSeen?' · since '+subDate(it.firstSeen):''} · still want it?</div></div>
+    <div class="sb-acts"><button class="sb-b keep" onclick="subKeep('${bankEsc(it.id)}')">Keep</button><button class="sb-b cancel" onclick="subCancel('${bankEsc(it.id)}')">Cancel</button><button class="sb-b" onclick="subSnooze('${bankEsc(it.id)}')">Ask in 30 days</button><button class="sb-b" onclick="subNever('${bankEsc(it.id)}')">Never ask</button></div></div>`));
+  attn.style.display=cards.length?'':'none';
+  document.getElementById('sb-attn-list').innerHTML=cards.join('');
+
+  /* table */
+  const rows=items.slice().sort((a,b)=>{const ca=subCounted(a)?0:1,cb=subCounted(b)?0:1;return ca-cb||subMonthly(b)-subMonthly(a);});
+  document.getElementById('sb-body').innerHTML=rows.length?rows.map(it=>{
+    const id=bankEsc(it.id),dim=!subCounted(it)?'opacity:.6':'';
+    const act=(it.status==='cancel')?`<button class="sb-b" onclick="subMarkCancelled('${id}')">Mark cancelled</button>`
+      :(it.status==='cancelled')?`<button class="sb-b" onclick="subReactivate('${id}')">Reactivate</button>`
+      :`<button class="sb-b cancel" onclick="subCancel('${id}')">Cancel</button>`;
+    return `<tr style="${dim}"><td>${bankEsc(it.name)}${it.source==='manual'?' <span class="sb-chip">manual</span>':''}${it.never?' <span class="sb-chip" title="Never asked about">🔕</span>':''}</td>
+      <td><span class="lg-chip">${bankEsc(SUB_CATS[it.category]||'Other')}</span></td>
+      <td class="num">${subPrice(it)}</td><td class="num">${money(subMonthly(it))}</td>
+      <td style="white-space:nowrap">${it.nextDate&&subCounted(it)?subDate(it.nextDate):'—'}</td>
+      <td>${subStatusChip(it)}</td>
+      <td style="white-space:nowrap">${act} <button class="lact ledit" onclick="openSubForm('${id}')" title="Edit">✎</button><button class="lact ldel" onclick="subRemove('${id}')" title="Remove">×</button></td></tr>`;}).join('')
+    :`<tr><td colspan="7" class="lg-empty">No subscriptions yet — link a bank account in Overview and tap “Check bank data”, or add one manually.</td></tr>`;
+
+  /* price changes report */
+  const changed=items.filter(i=>(i.priceHistory||[]).length>1);
+  let yearImpact=0;
+  const yearAgo=subAddDays(today,-365);
+  const chHtml=changed.map(it=>{
+    const h=it.priceHistory,a=h[h.length-2],b=h[h.length-1];
+    const pct=(b.amount/a.amount-1)*100,perYr=(b.amount-a.amount)*(SUB_PER_YEAR[it.interval]||12);
+    if(b.date>=yearAgo)yearImpact+=perYr;
+    return {it,a,b,pct,perYr,date:b.date};
+  }).sort((x,y)=>(y.date>x.date?1:-1)).map(c=>`<div style="padding:7px 0;border-bottom:0.5px solid var(--b)">
+      <div style="display:flex;justify-content:space-between;gap:8px;font-size:12px"><span style="font-weight:500">${bankEsc(c.it.name)}</span><span style="color:${c.pct>0?'var(--coral)':'var(--teal-d)'};font-weight:500">${c.pct>0?'+':''}${c.pct.toFixed(1)}%</span></div>
+      <div style="font-size:11px;color:var(--t3)">${money(c.a.amount)} → ${money(c.b.amount)} on ${subDate(c.b.date)} · ${c.perYr>0?'+':'-'}${money(c.perYr)}/yr${c.it.priceHistory.length>2?' · '+(c.it.priceHistory.length-1)+' changes in total':''}</div></div>`).join('');
+  document.getElementById('sb-changes').innerHTML=chHtml||'<p class="empty" style="font-size:11px">No price changes detected yet.</p>';
+  document.getElementById('sb-inc-total').innerHTML=changed.length?`<span style="color:${yearImpact>0?'var(--coral)':'var(--teal-d)'}">${yearImpact>0?'+':'-'}${money(yearImpact)}/yr over the last 12 months</span>`:'';
+
+  /* by category */
+  const byCat={};counted.forEach(i=>{byCat[i.category]=(byCat[i.category]||0)+subMonthly(i);});
+  const cats=Object.keys(byCat).sort((a,b)=>byCat[b]-byCat[a]),maxC=Math.max(1,...Object.values(byCat));
+  document.getElementById('sb-cats').innerHTML=cats.length?cats.map(c=>`<div style="margin-bottom:9px"><div style="display:flex;justify-content:space-between;font-size:12px"><span>${bankEsc(SUB_CATS[c]||'Other')}</span><span style="font-variant-numeric:tabular-nums">${money(byCat[c])}/mo</span></div><div class="sb-bar"><div style="width:${Math.round(byCat[c]/maxC*100)}%"></div></div></div>`).join(''):'<p class="empty" style="font-size:11px">Nothing to show yet.</p>';
+
+  /* other recurring charges (bills etc.) */
+  const tracked=new Set(S.items.map(i=>i.id));
+  const others=_recSeries.filter(x=>x.kind!=='subscription'&&x.active&&!tracked.has(x.id)).slice(0,8);
+  document.getElementById('sb-other-panel').style.display=others.length?'':'none';
+  document.getElementById('sb-other').innerHTML=others.map(x=>`<div style="display:flex;align-items:center;gap:8px;padding:6px 0;border-bottom:0.5px solid var(--b);font-size:12px">
+    <span style="flex:1">${bankEsc(x.name)} <span class="sb-chip">${x.kind==='bill'?'bill':'recurring'}</span></span>
+    <span style="color:var(--t3)">${subPrice(x)}</span>
+    <button class="sb-b" onclick="subTrack('${bankEsc(x.id)}')">Track as subscription</button></div>`).join('');
+
+  /* settings */
+  const st=S.settings;
+  document.getElementById('sb-settings').innerHTML=`
+    <label style="display:flex;align-items:center;gap:8px;font-size:12px;margin-bottom:10px;cursor:pointer"><input type="checkbox" ${st.enabled?'checked':''} onchange="subSetting('enabled',this.checked)"> Ask me to review subscriptions (in this app)</label>
+    <div style="font-size:11px;color:var(--t3);margin-bottom:6px">Only ask about these categories:</div>
+    <div class="sb-set" style="margin-bottom:12px">${Object.keys(SUB_CATS).map(k=>`<label><input type="checkbox" ${st.askCats.includes(k)?'checked':''} onchange="subSetCat('${k}',this.checked)"> ${SUB_CATS[k]}</label>`).join('')}</div>
+    <div style="display:flex;gap:14px;flex-wrap:wrap;align-items:center;font-size:12px">
+      <label style="display:flex;align-items:center;gap:6px">Ask again after
+        <select onchange="subSetting('reviewDays',parseInt(this.value))" style="font:inherit;font-size:12px;padding:4px 6px;border:0.5px solid var(--bm);border-radius:6px">
+          ${[30,60,90,180,365].map(d=>`<option value="${d}" ${st.reviewDays===d?'selected':''}>${d} days</option>`).join('')}</select></label>
+      <label style="display:flex;align-items:center;gap:6px">Skip anything under $
+        <input type="number" min="0" step="1" value="${st.minAmount||0}" onchange="subSetting('minAmount',parseFloat(this.value)||0)" style="width:70px;font:inherit;font-size:12px;padding:4px 6px;border:0.5px solid var(--bm);border-radius:6px"></label>
+    </div>
+    <p style="font-size:10px;color:var(--t3);margin-top:8px">Price increases are tracked for every subscription; these settings only control which ones I ask you about.</p>`;
+}
+
 /* ══ LEDGER (check-register style view) ═══════════════ */
 const LG_EXTRA={income:'Income',transfer:'Transfer'};
 function lgCatLabel(k){return (CATM[k]&&CATM[k].label)||LG_EXTRA[k]||'Other';}
@@ -2202,10 +2536,11 @@ function lgCompute(entries,opening){
 
 let _pfView=localStorage.getItem('cc_pf_view')||'overview';
 function applyPFView(){
-  const ov=document.getElementById('pf-overview'),lg=document.getElementById('pf-ledger'),sum=document.getElementById('pfsum');
-  if(!ov||!lg)return;
+  const ov=document.getElementById('pf-overview'),lg=document.getElementById('pf-ledger'),sb=document.getElementById('pf-subs');
+  if(!ov||!lg||!sb)return;
   ov.style.display=_pfView==='overview'?'':'none';
   lg.style.display=_pfView==='ledger'?'':'none';
+  sb.style.display=_pfView==='subs'?'':'none';
   document.querySelectorAll('#pf-view-toggle button').forEach(b=>b.classList.toggle('on',b.dataset.v===_pfView));
 }
 function setPFView(v){
@@ -2213,7 +2548,9 @@ function setPFView(v){
   try{localStorage.setItem('cc_pf_view',v);}catch(e){}
   applyPFView();
   if(v==='ledger')renderLedger();
+  else if(v==='subs'){renderSubs();syncSubscriptions(false);}
   else renderPF();
+  updateSubsBadge();
 }
 
 let _lgEdit=-1;
@@ -2347,7 +2684,8 @@ async function importBankToLedger(){
   const btn=document.getElementById('lg-import-btn'),st=document.getElementById('lg-status');
   btn.disabled=true;st.textContent='Importing…';
   try{
-    const r=await fetch('/api/simplefin/transactions',{headers:authHeaders(),signal:AbortSignal.timeout(20000)});
+    const r=await fetch('/api/plaid/transactions',{headers:authHeaders(),signal:AbortSignal.timeout(30000)});
+    if(r.status===503)throw new Error('Plaid is not configured yet');
     if(!r.ok)throw new Error('Could not load bank transactions');
     const txns=await r.json();
     if(!txns.length){st.textContent='No bank transactions found — link an account in Overview first.';return;}
@@ -2356,13 +2694,12 @@ async function importBankToLedger(){
     let added=0;
     txns.forEach(t=>{
       if(t.pending)return;
-      const key=t.account_id+':'+t.id;
+      const key='plaid:'+t.transaction_id;
       if(have.has(key))return;
-      const amt=Number(t.amount)||0;if(!amt)return;
-      const date=new Date(t.posted*1000);
-      const ds=date.getFullYear()+'-'+String(date.getMonth()+1).padStart(2,'0')+'-'+String(date.getDate()).padStart(2,'0');
-      L.entries.push({date:ds,ref:'',payee:t.description||'Bank transaction',cat:lgGuessCat(t.description||'',amt>0),
-        memo:t.account_name||'',payment:amt<0?-amt:0,deposit:amt>0?amt:0,cleared:true,src:key});
+      const amt=Number(t.amount)||0;if(!amt)return;   // Plaid: positive = money out
+      const name=t.merchant_name||t.name||'Bank transaction';
+      L.entries.push({date:t.date,ref:'',payee:name,cat:lgGuessCat(name,amt<0),
+        memo:t.institution_name||'',payment:amt>0?amt:0,deposit:amt<0?-amt:0,cleared:true,src:key});
       added++;
     });
     if(added){save();}
@@ -2413,7 +2750,7 @@ function renderBVA(){
   }).join('');
 }
 
-/* ══ BANK & CREDIT CARD DATA — SimpleFIN ═════════════ */
+/* ══ BANK & CREDIT CARD DATA — Plaid ═════════════════ */
 function bankEsc(s){return String(s==null?'':s).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));}
 function money(n){return '$'+Math.abs(n).toLocaleString('en-US',{minimumFractionDigits:2,maximumFractionDigits:2});}
 function agoTxt(ms){
@@ -2425,47 +2762,69 @@ function agoTxt(ms){
   return h<24?h+' hr ago':Math.round(h/24)+' d ago';
 }
 
-function openSimpleFinModal(){
-  document.getElementById('f-sf-token').value='';
-  const e=document.getElementById('sf-err');e.style.display='none';
-  const b=document.getElementById('sf-connect-btn');b.disabled=false;b.textContent='Connect';
-  openModal('sfin');
+/* ── Plaid Link ── */
+function plaidAcctColor(type,subtype){
+  if(type==='credit')return{h:'var(--coral)',l:'var(--coral-l)',label:'Credit'};
+  if(subtype==='savings')return{h:'var(--blue)',l:'var(--blue-l)',label:'Savings'};
+  if(subtype==='checking')return{h:'var(--teal)',l:'var(--teal-l)',label:'Checking'};
+  if(type==='loan'||type==='mortgage')return{h:'var(--amber)',l:'var(--amber-l)',label:'Loan'};
+  if(type==='investment'||type==='brokerage')return{h:'var(--purple)',l:'var(--purple-l)',label:'Investment'};
+  return{h:'var(--t3)',l:'var(--bg2)',label:type||'Account'};
 }
 
-async function claimSimpleFin(){
-  const tok=document.getElementById('f-sf-token').value.trim();
-  const err=document.getElementById('sf-err');
-  const btn=document.getElementById('sf-connect-btn');
-  err.style.display='none';
-  if(!tok){err.textContent='Paste your Setup Token first';err.style.display='block';return;}
-  if(btn.disabled)return;
-  btn.disabled=true;btn.textContent='Connecting…';
-  let ok=false;
+async function linkPlaidAccount(){
+  const statusEl=document.getElementById('plaid-status');
+  if(statusEl)statusEl.textContent='Opening…';
   try{
-    const r=await fetch('/api/simplefin/claim',{method:'POST',headers:{...authHeaders(),'Content-Type':'application/json'},body:JSON.stringify({setup_token:tok})});
+    if(typeof Plaid==='undefined')throw new Error('Plaid Link failed to load — check your internet connection');
+    const r=await fetch('/api/plaid/link-token',{method:'POST',headers:authHeaders()});
     const d=await r.json().catch(()=>({}));
-    if(!r.ok)throw new Error(d.error||'Could not connect');
-    ok=true;
-    _txnsLoaded=false;
-    closeModal('sfin');
-    renderBankAccounts(d);
+    if(r.status===503){
+      alert('Plaid is not configured yet.\n\n1. Get your keys at dashboard.plaid.com\n2. Add PLAID_CLIENT_ID and PLAID_SECRET to docker-compose.yml on the NAS\n3. Restart the container');
+      if(statusEl)statusEl.textContent='';
+      return;
+    }
+    if(!r.ok)throw new Error(d.error||'Failed to create link token');
+    if(statusEl)statusEl.textContent='';
+    const handler=Plaid.create({
+      token:d.link_token,
+      onSuccess:async(public_token,metadata)=>{
+        if(statusEl)statusEl.textContent='Linking…';
+        try{
+          const ex=await fetch('/api/plaid/exchange-token',{
+            method:'POST',
+            headers:{...authHeaders(),'Content-Type':'application/json'},
+            body:JSON.stringify({public_token,institution:metadata.institution})
+          });
+          if(!ex.ok)throw new Error((await ex.json()).error||'Exchange failed');
+          _txnsLoaded=false;
+          await refreshPlaidAccounts();
+        }catch(e){alert('Could not link account: '+e.message);}
+        if(statusEl&&statusEl.textContent==='Linking…')statusEl.textContent='';
+      },
+      onExit:(err)=>{
+        if(statusEl&&statusEl.textContent==='Opening…')statusEl.textContent='';
+        if(err)console.warn('Plaid exit:',err);
+      }
+    });
+    handler.open();
   }catch(e){
-    err.textContent=e.name==='AbortError'?'Timed out — try again':e.message;
-    err.style.display='block';
-  }finally{
-    if(!ok){btn.disabled=false;btn.textContent='Connect';}
+    if(statusEl)statusEl.textContent='';
+    alert('Could not open Plaid Link: '+e.message);
   }
 }
 
-async function refreshBankAccounts(force){
+async function refreshPlaidAccounts(){
   const btn=document.getElementById('plaid-refresh-btn');
   const statusEl=document.getElementById('plaid-status');
   if(btn){btn.disabled=true;btn.textContent='↻ Loading…';}
   if(statusEl)statusEl.textContent='';
   try{
-    const r=await fetch('/api/simplefin/accounts'+(force?'?refresh=1':''),{headers:authHeaders(),signal:AbortSignal.timeout(40000)});
-    if(!r.ok)throw new Error('Failed to load accounts');
-    renderBankAccounts(await r.json());
+    const r=await fetch('/api/plaid/accounts',{headers:authHeaders(),signal:AbortSignal.timeout(30000)});
+    if(r.status===503){renderPlaidAccounts([],true);return;}
+    if(!r.ok)throw new Error('Failed to fetch accounts');
+    renderPlaidAccounts(await r.json(),false);
+    if(statusEl)statusEl.textContent='Updated '+new Date().toLocaleTimeString([],{hour:'2-digit',minute:'2-digit'});
   }catch(e){
     if(statusEl)statusEl.textContent='⚠ '+e.message;
   }finally{
@@ -2473,59 +2832,58 @@ async function refreshBankAccounts(force){
   }
 }
 
-function renderBankAccounts(data){
+function renderPlaidAccounts(institutions,notConfigured){
   const el=document.getElementById('plaid-accounts-list');
-  const statusEl=document.getElementById('plaid-status');
   const txnWrap=document.getElementById('plaid-txn-wrap');
   if(!el)return;
-  if(!data||!data.linked){
-    el.innerHTML='<p class="empty" style="font-size:11px;text-align:center;padding:8px 0">No accounts linked yet — tap <strong>+ Link</strong> and paste a SimpleFIN Setup Token.</p>';
+  if(notConfigured){
+    el.innerHTML=`<div style="text-align:center;padding:10px 0">
+      <p style="font-size:11px;color:var(--t3);margin-bottom:6px">Plaid is not configured yet.</p>
+      <p style="font-size:10px;color:var(--t3)">Add <code>PLAID_CLIENT_ID</code> and <code>PLAID_SECRET</code> to docker-compose.yml, then restart the container.</p>
+    </div>`;
     if(txnWrap)txnWrap.style.display='none';
-    if(statusEl)statusEl.textContent='';
     return;
   }
-  if(statusEl)statusEl.textContent=data.note?data.note:'Updated '+agoTxt(data.lastFetch);
-
-  let html='';
-  (data.errlist||[]).forEach(er=>{
-    html+=`<div style="padding:7px 10px;background:var(--amber-l);border-radius:var(--r);margin-bottom:6px;font-size:11px;color:var(--amber-d)">⚠ ${bankEsc(er.msg||er.code||'Bank reported a problem')}</div>`;
-  });
-
-  const groups={};
-  (data.accounts||[]).forEach(a=>{(groups[a.institution]=groups[a.institution]||[]).push(a);});
-  let assets=0,liab=0;
-  Object.keys(groups).forEach(inst=>{
-    html+=`<div style="margin-bottom:10px"><div style="font-size:11px;font-weight:600;color:var(--t2);margin-bottom:5px">${bankEsc(inst)}</div>`;
-    groups[inst].forEach(a=>{
-      const isL=a.kind==='liability';
-      const bal=isNaN(a.balance)?0:a.balance;
-      if(isL)liab+=Math.abs(bal);else assets+=bal;
-      const c=isL?{h:'var(--coral)',l:'var(--coral-l)',label:'Owed'}:{h:'var(--teal)',l:'var(--teal-l)',label:'Asset'};
+  if(!institutions.length){
+    el.innerHTML='<p class="empty" style="font-size:11px;text-align:center;padding:8px 0">No accounts linked yet — tap <strong>+ Link</strong> to connect your bank or credit card.</p>';
+    if(txnWrap)txnWrap.style.display='none';
+    return;
+  }
+  let html='',assets=0,liab=0;
+  institutions.forEach(inst=>{
+    if(inst.error){
+      html+=`<div style="padding:8px 10px;background:var(--coral-l);border-radius:var(--r);margin-bottom:6px;font-size:11px;color:var(--coral);display:flex;align-items:center;gap:8px">
+        <span style="flex:1">⚠ ${bankEsc(inst.institution_name)}: ${bankEsc(inst.error)}</span>
+        <button onclick="unlinkPlaidInstitution('${bankEsc(inst.item_id)}')" style="font-size:9px;padding:1px 6px;border:0.5px solid var(--bm);border-radius:4px;background:none;color:var(--t3);cursor:pointer">Unlink</button>
+      </div>`;
+      return;
+    }
+    html+=`<div style="margin-bottom:10px">
+      <div style="display:flex;align-items:center;justify-content:space-between;margin-bottom:5px">
+        <span style="font-size:11px;font-weight:600;color:var(--t2)">${bankEsc(inst.institution_name)}</span>
+        <button onclick="unlinkPlaidInstitution('${bankEsc(inst.item_id)}')" style="font-size:9px;padding:1px 6px;border:0.5px solid var(--bm);border-radius:4px;background:none;color:var(--t3);cursor:pointer">Unlink</button>
+      </div>`;
+    (inst.accounts||[]).forEach(acct=>{
+      const c=plaidAcctColor(acct.type,acct.subtype);
+      const bal=acct.balances.current??acct.balances.available??0;
+      const isL=acct.type==='credit'||acct.type==='loan';
+      if(isL)liab+=bal||0;else assets+=bal||0;
       html+=`<div style="display:flex;align-items:center;gap:8px;padding:6px 8px;border-radius:var(--r);background:var(--bg2);margin-bottom:3px">
-        <button onclick="setAcctKind('${bankEsc(a.id)}','${isL?'asset':'liability'}')" title="Tap to mark as ${isL?'asset':'liability'}" style="font-size:9px;padding:2px 6px;border:none;border-radius:100px;background:${c.l};color:${c.h};font-weight:600;flex-shrink:0;cursor:pointer;font-family:inherit">${c.label}</button>
-        <span style="flex:1;font-size:11px;color:var(--t);overflow:hidden;text-overflow:ellipsis;white-space:nowrap">${bankEsc(a.name)}</span>
-        <span style="font-size:12px;font-weight:500;color:${isL?'var(--coral)':bal<0?'var(--coral)':'var(--t)'}">${isL?'-':(bal<0?'-':'')}${money(bal)}</span>
+        <span style="font-size:9px;padding:2px 6px;border-radius:100px;background:${c.l};color:${c.h};font-weight:600;flex-shrink:0">${bankEsc(c.label)}</span>
+        <span style="flex:1;font-size:11px;color:var(--t);overflow:hidden;text-overflow:ellipsis;white-space:nowrap">${bankEsc(acct.name)}</span>
+        <span style="font-size:12px;font-weight:500;color:${isL?'var(--coral)':'var(--t)'}">${isL?'-':''}${money(bal||0)}</span>
       </div>`;
     });
     html+='</div>';
   });
   const net=assets-liab;
-  html+=`<div style="margin-top:8px;padding:8px 10px;background:var(--bg2);border-radius:var(--r);display:flex;gap:16px;flex-wrap:wrap;align-items:center">
+  html+=`<div style="margin-top:8px;padding:8px 10px;background:var(--bg2);border-radius:var(--r);display:flex;gap:16px;flex-wrap:wrap">
     <div><div style="font-size:9px;color:var(--t3);text-transform:uppercase;letter-spacing:.06em">Assets</div><div style="font-size:13px;font-weight:500;color:var(--teal)">${money(assets)}</div></div>
     <div><div style="font-size:9px;color:var(--t3);text-transform:uppercase;letter-spacing:.06em">Liabilities</div><div style="font-size:13px;font-weight:500;color:var(--coral)">${money(liab)}</div></div>
     <div><div style="font-size:9px;color:var(--t3);text-transform:uppercase;letter-spacing:.06em">Net</div><div style="font-size:13px;font-weight:500;color:${net>=0?'var(--teal)':'var(--coral)'}">${net<0?'-':''}${money(net)}</div></div>
-    <button onclick="unlinkSimpleFin()" style="margin-left:auto;font-size:9px;padding:2px 8px;border:0.5px solid var(--bm);border-radius:4px;background:none;color:var(--t3);cursor:pointer;font-family:inherit">Unlink</button>
-  </div>
-  <p style="font-size:9px;color:var(--t3);margin-top:6px">Tap Asset/Owed to correct an account's type. Data comes from SimpleFIN and updates a few times a day.</p>`;
+  </div>`;
   el.innerHTML=html;
-  if(txnWrap)txnWrap.style.display='';
-}
-
-async function setAcctKind(id,kind){
-  try{
-    await fetch('/api/simplefin/account-kind',{method:'POST',headers:{...authHeaders(),'Content-Type':'application/json'},body:JSON.stringify({account_id:id,kind})});
-    await refreshBankAccounts(false);
-  }catch(e){}
+  if(txnWrap&&institutions.some(i=>!i.error))txnWrap.style.display='';
 }
 
 let _txnsLoaded=false;
@@ -2540,7 +2898,7 @@ async function toggleTxns(){
   if(_txnsShown&&!_txnsLoaded){
     list.innerHTML='<p style="font-size:11px;color:var(--t3);text-align:center;padding:10px">Loading transactions…</p>';
     try{
-      const r=await fetch('/api/simplefin/transactions',{headers:authHeaders(),signal:AbortSignal.timeout(20000)});
+      const r=await fetch('/api/plaid/transactions',{headers:authHeaders(),signal:AbortSignal.timeout(30000)});
       if(!r.ok)throw new Error('Failed');
       _txnsLoaded=true;
       renderTransactions(await r.json(),list);
@@ -2550,28 +2908,29 @@ async function toggleTxns(){
   }
 }
 function renderTransactions(txns,container){
-  if(!txns.length){container.innerHTML='<p class="empty" style="font-size:11px;text-align:center;padding:10px">No transactions yet.</p>';return;}
+  if(!txns.length){container.innerHTML='<p class="empty" style="font-size:11px;text-align:center;padding:10px">No transactions found in the last 30 days.</p>';return;}
   container.innerHTML=txns.map(t=>{
-    const out=t.amount<0; // SimpleFIN: negative = money out
-    const date=t.posted?new Date(t.posted*1000).toISOString().slice(0,10):'';
+    const out=t.amount>0; // Plaid: positive = money OUT, negative = money IN
+    const cat=(t.category||[]).slice(-1)[0]||'';
     return`<div style="display:flex;align-items:center;gap:8px;padding:6px 0;border-bottom:0.5px solid var(--b)">
-      <span style="font-size:10px;color:var(--t3);flex-shrink:0;white-space:nowrap">${date}</span>
-      <span style="flex:1;font-size:11px;color:var(--t);overflow:hidden;text-overflow:ellipsis;white-space:nowrap" title="${bankEsc(t.description)}">${bankEsc(t.description)}</span>
+      <span style="font-size:10px;color:var(--t3);flex-shrink:0;white-space:nowrap">${bankEsc(t.date)}</span>
+      <span style="flex:1;font-size:11px;color:var(--t);overflow:hidden;text-overflow:ellipsis;white-space:nowrap" title="${bankEsc(t.name)}">${bankEsc(t.name)}</span>
       ${t.pending?'<span style="font-size:9px;padding:1px 5px;background:var(--amber-l);border-radius:100px;color:var(--amber-d);flex-shrink:0">pending</span>':''}
+      ${cat?`<span style="font-size:9px;padding:1px 5px;background:var(--bg3);border-radius:100px;color:var(--t3);flex-shrink:0;white-space:nowrap">${bankEsc(cat)}</span>`:''}
       <span style="font-size:11px;font-weight:500;color:${out?'var(--coral)':'var(--teal)'};flex-shrink:0;text-align:right">${out?'-':'+'} ${money(t.amount)}</span>
     </div>`;
   }).join('');
 }
 
-async function unlinkSimpleFin(){
-  if(!confirm('Unlink SimpleFIN? Cached balances and transactions will be removed from the NAS. You can re-link with a new Setup Token.'))return;
+async function unlinkPlaidInstitution(itemId){
+  if(!confirm('Unlink this institution?'))return;
   try{
-    const r=await fetch('/api/simplefin',{method:'DELETE',headers:authHeaders()});
+    const r=await fetch('/api/plaid/institution/'+encodeURIComponent(itemId),{method:'DELETE',headers:authHeaders()});
     if(!r.ok)throw new Error('Failed');
     _txnsLoaded=false;_txnsShown=false;
     const l=document.getElementById('plaid-txn-list');if(l){l.style.display='none';l.innerHTML='';}
     const b=document.getElementById('txn-toggle-btn');if(b)b.textContent='▶ Show';
-    renderBankAccounts(null);
+    await refreshPlaidAccounts();
   }catch(e){alert('Could not unlink: '+e.message);}
 }
 
@@ -3290,6 +3649,8 @@ function initApp(){
   updateSvcPills();
   if(_projView==='debt'){renderDebtChart();renderDebtTips();}
   startSvcPolling();
+  updateSubsBadge();
+  setTimeout(()=>syncSubscriptions(false),4000);
   // Then sync from server
   setSyncStatus('syncing');
   loadFromNAS().then(nasData=>{

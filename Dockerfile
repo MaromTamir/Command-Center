@@ -7,7 +7,7 @@ COPY package.json .
 RUN npm install --omit=dev
 
 # Copy app
-COPY server.js .
+COPY server.js recurring.js ./
 
 # Data volume mount point
 RUN mkdir -p /data

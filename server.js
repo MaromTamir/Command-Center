@@ -1,5 +1,5 @@
 /**
- * Command Center — NAS Server  (multi-user + SimpleFIN + stocks edition)
+ * Command Center — NAS Server  (multi-user + Plaid + stocks edition)
  *
  * Users are defined via env vars in docker-compose.yml:
  *   CC_USER1_NAME     (default: "tebby")
@@ -9,11 +9,13 @@
  *   CC_USER2_TABS     comma-separated tab IDs   (default: "dash,pf")
  *                     valid IDs: dash, pf, tracker, nut, gas, svc
  *
- * Bank/credit card data via SimpleFIN Bridge (no env vars needed — each user pastes
- * their own Setup Token in the app).
+ * Plaid (bank/credit card) integration:
+ *   PLAID_CLIENT_ID   from dashboard.plaid.com
+ *   PLAID_SECRET      from dashboard.plaid.com (sandbox or production secret)
+ *   PLAID_ENV         sandbox | production  (default: sandbox)
  *
  * Each user's data is stored in /data/cc_data_{username}.json
- * SimpleFIN access URL + cached data in /data/cc_simplefin_{username}.json (server-only)
+ * Plaid access tokens stored in /data/cc_plaid_{username}.json (server-only)
  *
  * Endpoints:
  *   GET  /health                      → liveness check (no auth)
@@ -22,11 +24,12 @@
  *   GET  /api/whoami                  → {username, tabs}
  *   GET  /api/data                    → user's data JSON
  *   POST /api/data                    → save user's data JSON
- *   POST /api/simplefin/claim         → {setup_token} → store access URL
- *   GET  /api/simplefin/accounts      → cached balances (?refresh=1 to update)
- *   GET  /api/simplefin/transactions  → cached transactions
- *   POST /api/simplefin/account-kind  → override asset/liability
- *   DELETE /api/simplefin             → unlink
+ *   POST /api/plaid/link-token        → create Plaid Link token
+ *   POST /api/plaid/exchange-token    → exchange public_token → store access_token
+ *   GET  /api/plaid/accounts          → balances from all linked institutions
+ *   GET  /api/plaid/transactions      → last 30 days transactions
+ *   DELETE /api/plaid/institution/:id → unlink an institution
+ *   GET  /api/recurring               → detected recurring charges (?refresh=1)
  *   GET  /api/stocks?symbols=...      → live stock/crypto prices via Yahoo Finance
  */
 
@@ -148,153 +151,221 @@ app.post('/api/data', auth, (req, res) => {
   }
 });
 
-/* ── SimpleFIN (bank & credit card data) ────────────── */
-// Flow: user pastes Setup Token → we claim an Access URL (credential, stored server-side only)
-// → GET {accessUrl}/accounts?version=2. Limit ≈ 24 requests/day, so everything is cached.
-const SF_CACHE_TTL  = 4 * 3600 * 1000;   // auto-refresh when cache older than 4h
-const SF_MIN_GAP    = 15 * 60 * 1000;    // never hit upstream more than once per 15 min
-const SF_HOST_OK    = h => h === 'simplefin.org' || h.endsWith('.simplefin.org');
+/* ── Plaid (bank & credit card data) ────────────────── */
+let plaidClient = null;
+const PLAID_ENV = process.env.PLAID_ENV || 'sandbox';
 
-function sfFile(username) { return path.join(DATA_DIR, `cc_simplefin_${username}.json`); }
-function sfRead(username) {
-  try { const f = sfFile(username); if (fs.existsSync(f)) return JSON.parse(fs.readFileSync(f, 'utf8')); } catch (e) {}
-  return null;
+try {
+  const { Configuration, PlaidApi, PlaidEnvironments } = require('plaid');
+  const clientId = process.env.PLAID_CLIENT_ID || '';
+  const secret   = process.env.PLAID_SECRET || '';
+  if (clientId && secret && !clientId.startsWith('your_')) {
+    if (!PlaidEnvironments[PLAID_ENV]) throw new Error(`PLAID_ENV must be sandbox or production (got "${PLAID_ENV}")`);
+    const cfg = new Configuration({
+      basePath: PlaidEnvironments[PLAID_ENV],
+      baseOptions: { headers: { 'PLAID-CLIENT-ID': clientId, 'PLAID-SECRET': secret } },
+    });
+    plaidClient = new PlaidApi(cfg);
+    console.log(`✓ Plaid configured (${PLAID_ENV})`);
+  } else {
+    console.warn('⚠  PLAID_CLIENT_ID/PLAID_SECRET not set — Plaid disabled');
+  }
+} catch (e) {
+  console.warn('⚠  Plaid setup failed:', e.message);
 }
-function sfWrite(username, data) {
+
+function getPlaidTokenFile(username) {
+  return path.join(DATA_DIR, `cc_plaid_${username}.json`);
+}
+function readPlaidTokens(username) {
+  try {
+    const f = getPlaidTokenFile(username);
+    if (fs.existsSync(f)) return JSON.parse(fs.readFileSync(f, 'utf8'));
+  } catch (e) {}
+  return { institutions: [] };
+}
+function writePlaidTokens(username, data) {
   if (!fs.existsSync(DATA_DIR)) fs.mkdirSync(DATA_DIR, { recursive: true });
-  const f = sfFile(username), tmp = f + '.tmp';
+  const f = getPlaidTokenFile(username);
+  const tmp = f + '.tmp';
   fs.writeFileSync(tmp, JSON.stringify(data));
   fs.renameSync(tmp, f);
 }
-function sfGuessKind(name, balance) {
-  if (/credit|card|visa|mastercard|amex|discover|loan|mortgage|line of credit/i.test(name || '')) return 'liability';
-  return 'asset';
-}
-// Public view of the cache — never includes the access URL
-function sfView(c) {
-  if (!c) return { linked: false, accounts: [], errlist: [] };
-  const accounts = (c.accounts || []).map(a => ({
-    ...a, kind: (c.kinds && c.kinds[a.id]) || sfGuessKind(a.name, a.balance),
-  }));
-  return { linked: true, accounts, errlist: c.errlist || [], lastFetch: c.lastFetch || null, linkedAt: c.linkedAt };
-}
+const plaidErr = e => e.response?.data?.error_message || e.response?.data?.error_code || e.message;
 
-async function sfFetchUpstream(username, c) {
-  const u = new URL(c.accessUrl);
-  const auth = 'Basic ' + Buffer.from(`${decodeURIComponent(u.username)}:${decodeURIComponent(u.password)}`).toString('base64');
-  u.username = ''; u.password = '';
-  const nowSec = Math.floor(Date.now() / 1000);
-  const days = c.lastFetch ? 35 : 90;                         // 30d + 5d overlap; first pull = max 90d window
-  const qs = new URLSearchParams({ version: '2', 'start-date': String(nowSec - days * 86400), 'end-date': String(nowSec + 86400), pending: '1' });
-  c.lastAttempt = Date.now();
-  const r = await fetch(`${u.origin}${u.pathname.replace(/\/$/, '')}/accounts?${qs}`, {
-    headers: { Authorization: auth }, signal: AbortSignal.timeout(30000),
-  });
-  if (r.status === 403 || r.status === 401) throw new Error('SimpleFIN access was disabled — generate a new Setup Token');
-  if (!r.ok) throw new Error(`SimpleFIN returned ${r.status}`);
-  const data = await r.json();
-  const conns = {};
-  (data.connections || []).forEach(x => { conns[x.conn_id] = x.name; });
-  const oldTx = c.transactions || {};
-  const accounts = (data.accounts || []).map(a => {
-    for (const t of (a.transactions || [])) {
-      oldTx[`${a.id}:${t.id}`] = {
-        id: t.id, account_id: a.id, account_name: a.name,
-        posted: t.posted, amount: parseFloat(t.amount), description: t.description, pending: !!t.pending,
-      };
-    }
-    return {
-      id: a.id, name: a.name, currency: a.currency,
-      institution: (a.org && (a.org.name || a.org.domain)) || conns[a.conn_id] || 'Bank',
-      balance: parseFloat(a.balance), available: a['available-balance'] != null ? parseFloat(a['available-balance']) : null,
-      balanceDate: a['balance-date'],
-    };
-  });
-  // keep ~1 year of history in cache
-  const cutoff = nowSec - 365 * 86400;
-  Object.keys(oldTx).forEach(k => { if (oldTx[k].posted && oldTx[k].posted < cutoff) delete oldTx[k]; });
-  c.accounts = accounts;
-  c.transactions = oldTx;
-  c.errlist = data.errlist || (data.errors || []).map(m => ({ msg: m }));
-  c.lastFetch = Date.now();
-  sfWrite(username, c);
-  return c;
-}
-
-// 1. Claim a Setup Token (one-time) → store Access URL
-app.post('/api/simplefin/claim', auth, async (req, res) => {
-  const raw = String((req.body || {}).setup_token || '').trim().replace(/\s+/g, '');
-  if (!raw) return res.status(400).json({ error: 'Paste your SimpleFIN Setup Token' });
+// 1. Create a Link token (the client uses it to open Plaid Link)
+app.post('/api/plaid/link-token', auth, async (req, res) => {
+  if (!plaidClient) return res.status(503).json({ error: 'Plaid not configured. Add PLAID_CLIENT_ID and PLAID_SECRET to docker-compose.yml.' });
   try {
-    let claimUrl;
-    try { claimUrl = new URL(Buffer.from(raw, 'base64').toString('utf8').trim()); }
-    catch (e) { return res.status(400).json({ error: 'That does not look like a Setup Token' }); }
-    if (claimUrl.protocol !== 'https:' || !SF_HOST_OK(claimUrl.hostname)) {
-      return res.status(400).json({ error: 'Setup Token must point to a simplefin.org server' });
-    }
-    const r = await fetch(claimUrl.href, { method: 'POST', headers: { 'Content-Length': '0' }, signal: AbortSignal.timeout(20000) });
-    if (!r.ok) return res.status(400).json({ error: `Token could not be claimed (${r.status}). It may already be used — generate a new one.` });
-    const accessUrl = (await r.text()).trim();
-    const au = new URL(accessUrl);
-    if (au.protocol !== 'https:' || !SF_HOST_OK(au.hostname) || !au.username) throw new Error('Unexpected response from SimpleFIN');
-    const cache = { accessUrl, linkedAt: new Date().toISOString(), kinds: {}, transactions: {}, accounts: [], errlist: [] };
-    sfWrite(req.session.username, cache);
-    console.log(`[${new Date().toISOString()}] SimpleFIN linked: ${req.session.username} (${au.hostname})`);
-    try { await sfFetchUpstream(req.session.username, cache); } catch (e) { console.warn('SimpleFIN first fetch:', e.message); }
-    res.json(sfView(sfRead(req.session.username)));
+    const r = await plaidClient.linkTokenCreate({
+      user: { client_user_id: req.session.username },
+      client_name: 'Command Center',
+      products: ['transactions'],
+      transactions: { days_requested: 730 },   // 24 months of history (better recurring-charge detection)
+      country_codes: ['US'],
+      language: 'en',
+    });
+    res.json({ link_token: r.data.link_token });
   } catch (e) {
-    console.error('SimpleFIN claim error:', e.message);
+    console.error('Plaid link-token error:', plaidErr(e));
+    res.status(500).json({ error: plaidErr(e) });
+  }
+});
+
+// 2. Exchange public_token for access_token (stored server-side only)
+app.post('/api/plaid/exchange-token', auth, async (req, res) => {
+  if (!plaidClient) return res.status(503).json({ error: 'Plaid not configured' });
+  const { public_token, institution } = req.body || {};
+  if (!public_token) return res.status(400).json({ error: 'Missing public_token' });
+  try {
+    const ex = await plaidClient.itemPublicTokenExchange({ public_token });
+    const { access_token, item_id } = ex.data;
+    const acct = await plaidClient.accountsGet({ access_token });
+    const tokens = readPlaidTokens(req.session.username);
+    tokens.institutions = tokens.institutions.filter(i => i.item_id !== item_id);
+    tokens.institutions.push({
+      access_token, item_id,
+      institution_name: institution?.name || 'Bank',
+      institution_id: institution?.institution_id || '',
+      linked_at: new Date().toISOString(),
+    });
+    writePlaidTokens(req.session.username, tokens);
+    console.log(`[${new Date().toISOString()}] Plaid linked: ${req.session.username} → ${institution?.name}`);
+    res.json({ item_id, institution_name: institution?.name, accounts: acct.data.accounts });
+  } catch (e) {
+    console.error('Plaid exchange error:', plaidErr(e));
+    res.status(500).json({ error: plaidErr(e) });
+  }
+});
+
+// 3. Balances for every linked institution
+app.get('/api/plaid/accounts', auth, async (req, res) => {
+  if (!plaidClient) return res.status(503).json({ error: 'Plaid not configured' });
+  const tokens = readPlaidTokens(req.session.username);
+  if (!tokens.institutions.length) return res.json([]);
+  const results = await Promise.all(tokens.institutions.map(async inst => {
+    try {
+      const r = await plaidClient.accountsBalanceGet({ access_token: inst.access_token }).catch(() => plaidClient.accountsGet({ access_token: inst.access_token }));
+      return { item_id: inst.item_id, institution_name: inst.institution_name, institution_id: inst.institution_id, linked_at: inst.linked_at, accounts: r.data.accounts };
+    } catch (e) {
+      return { item_id: inst.item_id, institution_name: inst.institution_name, error: e.response?.data?.error_code || e.message };
+    }
+  }));
+  res.json(results);
+});
+
+// 4. Last 30 days of transactions
+app.get('/api/plaid/transactions', auth, async (req, res) => {
+  if (!plaidClient) return res.status(503).json({ error: 'Plaid not configured' });
+  const tokens = readPlaidTokens(req.session.username);
+  const { item_id } = req.query;
+  const insts = item_id ? tokens.institutions.filter(i => i.item_id === item_id) : tokens.institutions;
+  if (!insts.length) return res.json([]);
+  const end   = new Date().toISOString().slice(0, 10);
+  const start = new Date(Date.now() - 30 * 24 * 3600 * 1000).toISOString().slice(0, 10);
+  const all = [];
+  await Promise.all(insts.map(async inst => {
+    try {
+      const r = await plaidClient.transactionsGet({
+        access_token: inst.access_token, start_date: start, end_date: end, options: { count: 100 },
+      });
+      r.data.transactions.forEach(t => all.push({ ...t, institution_name: inst.institution_name }));
+    } catch (e) { console.warn('Plaid transactions:', inst.institution_name, plaidErr(e)); }
+  }));
+  all.sort((a, b) => new Date(b.date) - new Date(a.date));
+  res.json(all.slice(0, 150));
+});
+
+// 5. Unlink an institution
+app.delete('/api/plaid/institution/:itemId', auth, async (req, res) => {
+  const { itemId } = req.params;
+  const tokens = readPlaidTokens(req.session.username);
+  const inst = tokens.institutions.find(i => i.item_id === itemId);
+  if (inst && plaidClient) { try { await plaidClient.itemRemove({ access_token: inst.access_token }); } catch (e) {} }
+  tokens.institutions = tokens.institutions.filter(i => i.item_id !== itemId);
+  writePlaidTokens(req.session.username, tokens);
+  console.log(`[${new Date().toISOString()}] Plaid unlinked: ${req.session.username} → ${itemId}`);
+  res.json({ ok: true });
+});
+
+/* ── Recurring charges (subscriptions / bills) ──────── */
+const { detectRecurring } = require('./recurring');
+const REC_TTL = 24 * 3600 * 1000;     // refresh at most daily
+const REC_MIN_GAP = 10 * 60 * 1000;   // never faster than every 10 min
+const recFile = u => path.join(DATA_DIR, `cc_recurring_${u}.json`);
+function recRead(u) { try { const f = recFile(u); if (fs.existsSync(f)) return JSON.parse(fs.readFileSync(f, 'utf8')); } catch (e) {} return null; }
+function recWrite(u, d) {
+  if (!fs.existsSync(DATA_DIR)) fs.mkdirSync(DATA_DIR, { recursive: true });
+  const f = recFile(u), tmp = f + '.tmp';
+  fs.writeFileSync(tmp, JSON.stringify(d)); fs.renameSync(tmp, f);
+}
+const recInflight = new Map();
+
+// Pull up to 24 months of history per institution (paginated) and detect repeating charges
+async function recRefresh(username) {
+  if (!plaidClient) return { series: [], note: 'Plaid not configured' };
+  const tokens = readPlaidTokens(username);
+  if (!tokens.institutions.length) return { series: [], note: 'No linked accounts' };
+  const end = new Date().toISOString().slice(0, 10);
+  const start = new Date(Date.now() - 730 * 24 * 3600 * 1000).toISOString().slice(0, 10);
+  const all = [];
+  const notes = [];
+  for (const inst of tokens.institutions) {
+    try {
+      let offset = 0, total = Infinity;
+      while (offset < total && offset < 5000) {
+        const r = await plaidClient.transactionsGet({
+          access_token: inst.access_token, start_date: start, end_date: end, options: { count: 500, offset },
+        });
+        total = r.data.total_transactions;
+        all.push(...r.data.transactions);
+        if (!r.data.transactions.length) break;
+        offset += r.data.transactions.length;
+      }
+    } catch (e) { notes.push(`${inst.institution_name}: ${plaidErr(e)}`); }
+  }
+  const prev = recRead(username) || {};
+  const out = {
+    series: detectRecurring(all, end), lastRun: Date.now(), lastAttempt: Date.now(),
+    txnCount: all.length, earliest: all.reduce((m, t) => (!m || t.date < m ? t.date : m), null),
+    note: notes.join('; ') || null,
+  };
+  if (!all.length && prev.series && notes.length) { out.series = prev.series; out.lastRun = prev.lastRun; }   // keep old results if the bank call failed
+  recWrite(username, out);
+  return out;
+}
+function recRefreshOnce(username) {
+  if (!recInflight.has(username)) recInflight.set(username, recRefresh(username).finally(() => recInflight.delete(username)));
+  return recInflight.get(username);
+}
+
+app.get('/api/recurring', auth, async (req, res) => {
+  const user = req.session.username;
+  let c = recRead(user);
+  const age = Date.now() - ((c && c.lastRun) || 0);
+  const gap = Date.now() - ((c && c.lastAttempt) || 0);
+  const want = req.query.refresh === '1' || !c || age > REC_TTL;
+  try {
+    if (want && gap > REC_MIN_GAP) c = await recRefreshOnce(user);
+    else if (want && req.query.refresh === '1') c = Object.assign({}, c, { note: 'Using recent results (refresh limited to every 10 minutes)' });
+    res.json(c || { series: [], note: plaidClient ? 'No data yet' : 'Plaid not configured' });
+  } catch (e) {
+    console.error('Recurring error:', e.message);
     res.status(500).json({ error: e.message });
   }
 });
 
-// 2. Accounts (served from cache; ?refresh=1 asks upstream if allowed)
-app.get('/api/simplefin/accounts', auth, async (req, res) => {
-  const user = req.session.username;
-  let c = sfRead(user);
-  if (!c) return res.json(sfView(null));
-  const age = Date.now() - (c.lastFetch || 0);
-  const gap = Date.now() - (c.lastAttempt || 0);
-  const wantRefresh = req.query.refresh === '1' || age > SF_CACHE_TTL;
-  let note = null;
-  if (wantRefresh && gap > SF_MIN_GAP) {
-    try { c = await sfFetchUpstream(user, c); }
-    catch (e) { console.error('SimpleFIN fetch error:', e.message); note = e.message; sfWrite(user, c); }
-  } else if (wantRefresh) {
-    note = 'Using cached data (SimpleFIN allows about 24 updates per day)';
-  }
-  res.json({ ...sfView(c), note });
-});
-
-// 3. Transactions from cache
-app.get('/api/simplefin/transactions', auth, (req, res) => {
-  const c = sfRead(req.session.username);
-  if (!c) return res.json([]);
-  const inst = {};
-  (c.accounts || []).forEach(a => { inst[a.id] = a.institution; });
-  const list = Object.values(c.transactions || {})
-    .map(t => ({ ...t, institution: inst[t.account_id] || '' }))
-    .sort((a, b) => b.posted - a.posted)
-    .slice(0, 150);
-  res.json(list);
-});
-
-// 4. Override an account's asset/liability classification
-app.post('/api/simplefin/account-kind', auth, (req, res) => {
-  const { account_id, kind } = req.body || {};
-  const c = sfRead(req.session.username);
-  if (!c || !account_id || !['asset', 'liability'].includes(kind)) return res.status(400).json({ error: 'Bad request' });
-  c.kinds = c.kinds || {}; c.kinds[account_id] = kind;
-  sfWrite(req.session.username, c);
-  res.json({ ok: true });
-});
-
-// 5. Unlink
-app.delete('/api/simplefin', auth, (req, res) => {
-  try { fs.unlinkSync(sfFile(req.session.username)); } catch (e) {}
-  console.log(`[${new Date().toISOString()}] SimpleFIN unlinked: ${req.session.username}`);
-  res.json({ ok: true });
-});
+// Nightly-ish background refresh so results are ready when you open the app
+setTimeout(function recTick() {
+  (async () => {
+    if (plaidClient) for (const u of USERS) {
+      const c = recRead(u.name);
+      if (readPlaidTokens(u.name).institutions.length && (!c || Date.now() - (c.lastRun || 0) > REC_TTL)) {
+        try { await recRefreshOnce(u.name); console.log(`[${new Date().toISOString()}] Recurring refreshed: ${u.name}`); } catch (e) {}
+      }
+    }
+  })().finally(() => setTimeout(recTick, 6 * 3600 * 1000 + Math.floor(Math.random() * 600000)));
+}, 60 * 1000);
 
 /* ── Protected routes — Stock prices ────────────────── */
 
@@ -339,4 +410,5 @@ app.listen(PORT, '0.0.0.0', () => {
   console.log(`✓ Command Center running on port ${PORT}`);
   console.log(`  Users: ${USERS.map(u => `${u.name} (${u.tabs})`).join(', ') || 'none configured'}`);
   console.log(`  Data:  ${DATA_DIR}/cc_data_{username}.json`);
+  console.log(`  Plaid: ${plaidClient ? PLAID_ENV : 'disabled'}`);
 });
